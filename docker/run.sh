@@ -32,7 +32,7 @@ set -x
 docker container rm ${GALAXY_NAME}
 
 if $RUN_CLEAN; then
-    docker volume rm swgemu-core3 || true
+    docker volume rm swgemu-core3-solo || true
 fi
 
 docker run -it \
@@ -48,5 +48,5 @@ docker run -it \
     -p ${PINGPORT}:${PINGPORT}/udp \
     -p ${ZONESERVERPORT}:${ZONESERVERPORT}/udp \
     -v shared-tre:/tre:ro \
-    -v swgemu-core3:/home/swgemu \
+    -v swgemu-core3-solo:/home/swgemu \
     ${IMAGE}

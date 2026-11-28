@@ -70,8 +70,8 @@ core3_clone() {
     msg "Setup Core3 source code.."
     mkdir -vp ${HOME_DIR}/workspace
     cd ${HOME_DIR}/workspace
-    git clone --progress ${REPO_PUBLIC_URL}/SWGEmu-Core3-Solo.git ${REPOS}
-    cd Core3
+    git clone --progress ${REPO_PUBLIC_URL}/${REPOS}.git
+    cd ${REPOS}
     echo 'MMOCoreORB/bin/scripts/managers/resource_manager_spawns.lua' >> .git/info/exclude
     git update-index --assume-unchanged MMOCoreORB/bin/scripts/managers/resource_manager_spawns.lua
     git checkout ${REPO_PUBLIC_BRANCH}
@@ -107,7 +107,7 @@ core3_mysql_setup() {
         FLUSH PRIVILEGES;
 EOF
 
-    local init_sql="${HOME_DIR}/workspace/Core3/MMOCoreORB/sql/swgemu.sql"
+    local init_sql="${HOME_DIR}/workspace/${REPOS}/MMOCoreORB/sql/swgemu.sql"
 
     if [ -f "${init_sql}" ]; then
         msg "Create database from ${init_sql}"
@@ -118,7 +118,7 @@ EOF
 }
 
 core3_init_config() {
-    local cfg="${HOME_DIR}/workspace/Core3/MMOCoreORB/bin/conf/config-local.lua"
+    local cfg="${HOME_DIR}/workspace/${REPOS}/MMOCoreORB/bin/conf/config-local.lua"
 
     msg "Initializing ${cfg}..."
 
