@@ -128,8 +128,8 @@ ENV STATUSPORT=${PORT_GROUP}455 \
     SSHPORT=2222 \
     DBUSER=swgemu \
     ADMIN_USER=admin \
-    REPOS='Core3' \
-    REPO_PUBLIC_URL=https://github.com/swgemu \
+    REPOS='SWGEmu-Core3-Solo' \
+    REPO_PUBLIC_URL=https://github.com/bcthund \
     REPO_PUBLIC_BRANCH='unstable'
 
 ENV PATH=${HOME_DIR}/bin:/usr/local/bin:${PATH}
