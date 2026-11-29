@@ -9,6 +9,7 @@
 #include "server/zone/Zone.h"
 #include "server/zone/ZoneProcessServer.h"
 #include "server/zone/ZoneClientSession.h"
+#include "conf/ConfigManager.h"
 
 #include "templates/building/SharedBuildingObjectTemplate.h"
 
@@ -1059,15 +1060,18 @@ uint32 BuildingObjectImplementation::getMaximumNumberOfPlayerItems() {
 		return 0;
 	//This sets the item limit for City Halls and Cloning Centers to 250 like they were during live, instead of 400 like they are now from the line below.
 
+	// Get maximum building limits from config file, default to 500 items per lot, and 2500 items max for all buildings.
+	auto config = ConfigManager::instance();
+	uint32 multiplier = config->getInt("Core3.BuildingItemMultiplier", 500);
+	uint32 maxItems = config->getInt("Core3.BuildingMaxItems", MAXPLAYERITEMS);
+
 	uint8 lots = ssot->getLotSize();
 
 	//Buildings that don't cost lots have MAXPLAYERITEMS storage space.
 	if (lots == 0)
-		return MAXPLAYERITEMS;
+		return maxItems;
 
-	auto maxItems = MAXPLAYERITEMS;
-
-	return Math::min(maxItems, lots * 100);
+	return Math::min(maxItems, static_cast<uint32>(lots * multiplier));
 }
 
 int BuildingObjectImplementation::notifyObjectInsertedToChild(SceneObject* object, SceneObject* child, SceneObject* oldParent) {
