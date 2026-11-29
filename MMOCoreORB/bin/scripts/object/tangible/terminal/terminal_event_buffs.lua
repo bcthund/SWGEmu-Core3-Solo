@@ -41,7 +41,9 @@
 --this exception also makes it possible to release a modified version 
 
 
-object_tangible_terminal_terminal_event_buffs = object_tangible_terminal_shared_terminal_skill:new {
+--object_tangible_terminal_shared_terminal_hq_turret_control
+--object_tangible_terminal_terminal_event_buffs = object_tangible_terminal_shared_terminal_skill:new {
+object_tangible_terminal_terminal_event_buffs = object_tangible_terminal_shared_terminal_hq_turret_control:new {
 	customName = "Buffs",
 	objectMenuComponent = "buffTerminalMenuComponent",
 }

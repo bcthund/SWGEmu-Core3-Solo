@@ -173,6 +173,7 @@ int PlaceStructureSessionImplementation::completeSession() {
 
 	if (ghost != nullptr) {
 
+		/*
 		//Create Waypoint
 		ManagedReference<WaypointObject*> waypointObject = ( thisZone->getZoneServer()->createObject(STRING_HASHCODE("object/waypoint/world_waypoint_blue.iff"), 1)).castTo<WaypointObject*>();
 
@@ -200,6 +201,7 @@ int PlaceStructureSessionImplementation::completeSession() {
 
 			chatManager->sendMail("@player_structure:construction_complete_sender", subject, emailBody, creature->getFirstName(), waypointObject);
 		}
+		*/
 
 		if (structureObject->isBuildingObject()) {
 			BuildingObject* building = cast<BuildingObject*>(structureObject.get());

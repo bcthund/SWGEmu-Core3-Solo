@@ -146,6 +146,7 @@ namespace creature {
 		int removeQuestMission(lua_State* L);
 		int addSpaceMissionObject(lua_State* L);
 		int removeSpaceMissionObject(lua_State* L);
+		CreatureObject* getCreatureObject();
 	private:
 		// The pointer to the 'real object' defined in object.cc
 		CreatureObject* realObject;

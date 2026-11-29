@@ -105,12 +105,12 @@ Core3 = {
 	"talus",
 	"tatooine",
 	"tutorial",
-	"yavin4"
+	"yavin4",
 	-------- TEST ZONES -------
 	--"09",
 	--"10",
 	--"11",
-	--"character_farm",
+	"character_farm"
 	--"cinco_city_test_m5",
 	--"creature_test",
 	--"endor_asommers",
@@ -208,10 +208,10 @@ Core3 = {
 	StatusInterval = 30, -- interval to check if zone is locked up (in seconds)
 
 	------Web Server Config------
-	WebPorts = 44460, -- Can be multiple ports 44460,44461
-	WebAccessLog = "../log/webaccess.log",
-	WebErrorLog = "../log/weberror.log",
-	WebSessionTimeout = 600, -- Length that inactive web sessions expire
+	--WebPorts = 44460, -- Can be multiple ports 44460,44461
+	--WebAccessLog = "../log/webaccess.log",
+	--WebErrorLog = "../log/weberror.log",
+	--WebSessionTimeout = 600, -- Length that inactive web sessions expire
 
 	------Logging Config------
 	LogFile = "log/core3.log",
@@ -224,7 +224,7 @@ Core3 = {
 	MaxLogLines = 1000000, -- how often to rotate log (currently only log/player.log rotates)
 
 	------REST Server Config------
-	RESTServerPort = 0,
+	RESTServerPort = 44460,
 
 	------Account Config------
 	InactiveAccountTitle = "Account Disabled",

@@ -28,6 +28,12 @@ namespace sui {
 		int _setObject(lua_State* L);
 
 		int getUsingObject(lua_State* L);
+
+		int setPromptTitle(lua_State* L);
+
+	protected:
+		SuiBox* _getRealSuiBox();
+
 	private:
 		Reference<SuiBox*> realObject;
 	};

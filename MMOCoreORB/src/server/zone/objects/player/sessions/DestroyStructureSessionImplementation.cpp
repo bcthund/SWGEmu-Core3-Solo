@@ -77,7 +77,8 @@ int DestroyStructureSessionImplementation::sendDestroyCode() {
 
 	CreatureObject* player = cast<CreatureObject*>( creatureObject.get());
 
-	destroyCode = System::random(899999) + 100000;
+	bool canRedeed = structureObject->isRedeedable();
+	destroyCode = canRedeed ? 0 : (System::random(899999) + 100000);
 
 	String no = "\\#FF6347 @player_structure:will_not_redeed_confirm \\#.";
 	String yes = "\\#32CD32 @player_structure:will_redeed_confirm \\#.";

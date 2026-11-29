@@ -5079,7 +5079,7 @@ void PlayerManagerImplementation::fixHAM(CreatureObject* player) {
 		for (int i = 0; i < 9; ++i) {
 			int maxModifier = attributeValues.get((byte)i);
 			int baseHam = player->getBaseHAM(i);
-			int max = player->getMaxHAM(i);
+			int max = player->getMaxHAM(i)*2;
 
 			int calculated = baseHam + maxModifier;
 

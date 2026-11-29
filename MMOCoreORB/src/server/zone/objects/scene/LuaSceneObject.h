@@ -123,6 +123,7 @@ namespace scene {
 		int isPlayerShip(lua_State* L);
 		int isShipComponent(lua_State* L);
 		int isShipComponentRepairKit(lua_State* L);
+		SceneObject* getSceneObject() {return realObject.get();}
 
 	protected:
 		SceneObject* _getRealSceneObject() {

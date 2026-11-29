@@ -455,6 +455,7 @@ object_tangible_terminal_shared_terminal_bounty_droid = SharedTangibleObjectTemp
 ObjectTemplates:addClientTemplate(object_tangible_terminal_shared_terminal_bounty_droid, "object/tangible/terminal/shared_terminal_bounty_droid.iff")
 
 object_tangible_terminal_shared_terminal_character_builder = SharedTangibleObjectTemplate:new {
+	--clientTemplateFileName = "object/tangible/veteran_reward/shared_data_terminal_s4.iff"
 	clientTemplateFileName = "object/tangible/terminal/shared_terminal_character_builder.iff"
 	--Data below here is deprecated and loaded from the tres, keeping for easy lookups
 --[[
@@ -511,7 +512,53 @@ object_tangible_terminal_shared_terminal_character_builder = SharedTangibleObjec
 ]]
 }
 
-ObjectTemplates:addClientTemplate(object_tangible_terminal_shared_terminal_character_builder, "object/tangible/terminal/shared_terminal_character_builder.iff")
+object_tangible_terminal_shared_terminal_character_builder_type1 = SharedTangibleObjectTemplate:new { clientTemplateFileName = "object/tangible/terminal/shared_terminal_hq_rebel.iff" }
+ObjectTemplates:addClientTemplate(object_tangible_terminal_shared_terminal_character_builder_type1, "object/tangible/terminal/shared_terminal_character_builder_type1.iff")
+
+object_tangible_terminal_shared_terminal_character_builder_type2 = SharedTangibleObjectTemplate:new { clientTemplateFileName = "object/tangible/terminal/shared_terminal_ship_interior_security_1.iff" }
+ObjectTemplates:addClientTemplate(object_tangible_terminal_shared_terminal_character_builder_type2, "object/tangible/terminal/shared_terminal_character_builder_type2.iff")
+
+object_tangible_terminal_shared_terminal_character_builder_type3 = SharedTangibleObjectTemplate:new { clientTemplateFileName = "object/tangible/terminal/shared_terminal_hq_turret_control.iff" }
+ObjectTemplates:addClientTemplate(object_tangible_terminal_shared_terminal_character_builder_type3, "object/tangible/terminal/shared_terminal_character_builder_type3.iff")
+
+object_tangible_terminal_shared_terminal_character_builder_type4 = SharedTangibleObjectTemplate:new { clientTemplateFileName = "object/tangible/terminal/shared_terminal_geo_bunker.iff" }
+ObjectTemplates:addClientTemplate(object_tangible_terminal_shared_terminal_character_builder_type4, "object/tangible/terminal/shared_terminal_character_builder_type4.iff")
+
+object_tangible_terminal_shared_terminal_character_builder_type5 = SharedTangibleObjectTemplate:new { clientTemplateFileName = "object/tangible/terminal/shared_terminal_bounty_droid.iff" }
+ObjectTemplates:addClientTemplate(object_tangible_terminal_shared_terminal_character_builder_type5, "object/tangible/terminal/shared_terminal_character_builder_type5.iff")
+
+object_tangible_terminal_shared_terminal_character_builder_type6 = SharedTangibleObjectTemplate:new { clientTemplateFileName = "object/tangible/terminal/shared_terminal_command_console.iff" }
+ObjectTemplates:addClientTemplate(object_tangible_terminal_shared_terminal_character_builder_type6, "object/tangible/terminal/shared_terminal_character_builder_type6.iff")
+
+object_tangible_terminal_shared_terminal_character_builder_type7 = SharedTangibleObjectTemplate:new { clientTemplateFileName = "object/tangible/terminal/shared_terminal_nym_cave.iff" }
+ObjectTemplates:addClientTemplate(object_tangible_terminal_shared_terminal_character_builder_type7, "object/tangible/terminal/shared_terminal_character_builder_type7.iff")
+
+object_tangible_terminal_shared_terminal_character_builder_type8 = SharedTangibleObjectTemplate:new { clientTemplateFileName = "object/tangible/terminal/shared_terminal_newsnet.iff" }
+ObjectTemplates:addClientTemplate(object_tangible_terminal_shared_terminal_character_builder_type8, "object/tangible/terminal/shared_terminal_character_builder_type8.iff")
+
+object_tangible_terminal_shared_terminal_3dprinter_furniture = SharedTangibleObjectTemplate:new { clientTemplateFileName = "object/tangible/terminal/shared_terminal_nym_cave.iff" }
+ObjectTemplates:addClientTemplate(object_tangible_terminal_shared_terminal_3dprinter_furniture, "object/tangible/terminal/shared_terminal_3dprinter_furniture.iff")
+
+object_tangible_terminal_shared_terminal_3dprinter_furniture_free = SharedTangibleObjectTemplate:new { clientTemplateFileName = "object/tangible/terminal/shared_terminal_nym_cave.iff" }
+ObjectTemplates:addClientTemplate(object_tangible_terminal_shared_terminal_3dprinter_furniture_free, "object/tangible/terminal/shared_terminal_3dprinter_furniture_free.iff")
+
+object_tangible_terminal_shared_terminal_3dprinter_meds = SharedTangibleObjectTemplate:new { clientTemplateFileName = "object/tangible/terminal/shared_terminal_newsnet.iff" }
+ObjectTemplates:addClientTemplate(object_tangible_terminal_shared_terminal_3dprinter_meds, "object/tangible/terminal/shared_terminal_3dprinter_meds.iff")
+
+object_tangible_terminal_shared_terminal_3dprinter_admin = SharedTangibleObjectTemplate:new { clientTemplateFileName = "object/tangible/terminal/shared_terminal_geo_bunker.iff" }
+ObjectTemplates:addClientTemplate(object_tangible_terminal_shared_terminal_3dprinter_admin, "object/tangible/terminal/shared_terminal_3dprinter_admin.iff")
+
+
+
+--object_tangible_terminal_shared_terminal_swg_academy_free = SharedTangibleObjectTemplate:new { clientTemplateFileName = "object/tangible/terminal/shared_terminal_hq_rebel.iff" }
+--ObjectTemplates:addClientTemplate(object_tangible_terminal_shared_terminal_swg_academy_free, "object/tangible/terminal/shared_terminal_swg_academy_free.iff")
+
+object_tangible_terminal_shared_terminal_swg_academy = SharedTangibleObjectTemplate:new { clientTemplateFileName = "object/tangible/terminal/shared_terminal_hq_rebel.iff" }
+ObjectTemplates:addClientTemplate(object_tangible_terminal_shared_terminal_swg_academy, "object/tangible/terminal/shared_terminal_swg_academy.iff")
+
+object_tangible_terminal_shared_terminal_swg_academy_datapad = SharedTangibleObjectTemplate:new { clientTemplateFileName = "object/tangible/loot/misc/shared_ledger_s01.iff" }
+ObjectTemplates:addClientTemplate(object_tangible_terminal_shared_terminal_swg_academy_datapad, "object/tangible/terminal/shared_terminal_swg_academy_datapad.iff")
+
 
 object_tangible_terminal_shared_terminal_city = SharedTangibleObjectTemplate:new {
 	clientTemplateFileName = "object/tangible/terminal/shared_terminal_city.iff"

@@ -50,22 +50,22 @@ allowSameAccountPvpRatingCredit = 0
 --Blue frog / GM buff values
 performanceBuff = 1100
 medicalBuff = 2200
-performanceDuration = 7200 -- in seconds
-medicalDuration = 7200 -- in seconds
+performanceDuration = 28800 -- 7200 -- in seconds
+medicalDuration = 28800 -- 7200 -- in seconds
 
 --Sets the experience multiplier while grouped
-groupExpMultiplier = 1.2
+groupExpMultiplier = 3.0
 
 --Sets a global experience multiplier
-globalExpMultiplier = 1.0
+globalExpMultiplier = 2.5
 
 --Sets the base number of control devices of each type that a player can have in their datapad at once
 --For creature pets, A Creature Handler will have the base number + their stored pets skill mod as limit
-baseStoredCreaturePets = 2
-baseStoredFactionPets = 3
-baseStoredDroids = 5
-baseStoredVehicles = 3
-baseStoredShips = 3
+baseStoredCreaturePets = 10
+baseStoredFactionPets = 10
+baseStoredDroids = 10
+baseStoredVehicles = 10
+baseStoredShips = 10
 
 -----------------------------------
 --VETERAN REWARDS CONFIG

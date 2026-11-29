@@ -8,6 +8,7 @@
 #ifndef CHARACTERBUILDERMENUNODE_H_
 #define CHARACTERBUILDERMENUNODE_H_
 
+#include <algorithm>
 #include "engine/lua/LuaObject.h"
 
 class CharacterBuilderMenuNode : public Object {
@@ -60,6 +61,14 @@ public:
 			}
 
 			childNodes.put(node);
+		}
+
+		// Sort ONLY the root menu alphabetically (case-insensitive)
+		if (parentNode == nullptr && childNodes.size() > 1) {
+			std::sort(childNodes.begin(), childNodes.end(),
+			[](const Reference<CharacterBuilderMenuNode*>& a, const Reference<CharacterBuilderMenuNode*>& b) {
+				return a->getDisplayName().toLowerCase() > b->getDisplayName().toLowerCase();
+			});
 		}
 
 		return 0;

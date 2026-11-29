@@ -1621,3 +1621,7 @@ int LuaCreatureObject::removeSpaceMissionObject(lua_State* L) {
 
 	return 0;
 }
+
+CreatureObject* LuaCreatureObject::getCreatureObject() {
+	return realObject;
+}

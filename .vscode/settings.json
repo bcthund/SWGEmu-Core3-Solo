@@ -1,0 +1,4 @@
+{
+    "Lua.workspace.maxPreload": 10000,
+    "cmake.sourceDirectory": "/home/swgemu/workspace/Core3/MMOCoreORB"
+}

@@ -22,6 +22,7 @@ public:
 		surveyData = survey;
 	}
 
+
 	void run() {
 		// Determine what planet and type, and pull results
 		ManagedReference<ResourceManager*> rmanager = ServerCore::getZoneServer()->getResourceManager();
@@ -30,9 +31,10 @@ public:
 		// format email and send
 		ManagedReference<ResourceSpawn*> resourceSpawn;
 		// We need to sort this by family name
-		HashTable<String, Reference<Vector<String>*> > mapped;
+		//HashTable<String, Reference<Vector<String>*> > mapped;
 		HashTable<String, Reference<Vector<String>*> > typeMap;
 
+		/*
 		for(int i = 0; i < resources.size(); i++) {
 			resourceSpawn = resources.get(i);
 			String family = resourceSpawn->getFamilyName();
@@ -60,6 +62,41 @@ public:
 				mapped.put(type, mlist);
 			}
 		}
+		*/
+
+		HashTable<String, Reference<Vector<ManagedReference<ResourceSpawn*> >*> > mapped;
+		for (int i = 0; i < resources.size(); i++) {
+			resourceSpawn = resources.get(i);
+			if (resourceSpawn == nullptr)
+				continue;
+
+			String family = resourceSpawn->getFamilyName();
+			String type = resourceSpawn->getFinalClass();
+
+			// map type to family
+			auto list = typeMap.get(family);
+			if (list != nullptr) {
+				if (!list->contains(type))
+					list->add(type);
+			} else {
+				list = new Vector<String>();
+				list->add(type);
+				typeMap.put(family, list);
+			}
+
+			// map type to ResourceSpawn*
+			auto mlist = mapped.get(type);
+			if (mlist != nullptr) {
+				if (!mlist->contains(resourceSpawn))
+					mlist->add(resourceSpawn);
+			} else {
+				mlist = new Vector<ManagedReference<ResourceSpawn*> >();
+				mlist->add(resourceSpawn);
+				mapped.put(type, mlist);
+			}
+		}
+
+
 		// Create Email:
 		StringBuffer body;
 
@@ -106,6 +143,43 @@ public:
 		body << "\\#pcontrast3 Resources located...\\#.\n\n";
 		auto familyit = typeMap.iterator();
 
+		// Helper (or lambda/method) to format non-zero attributes on a ResourceSpawn
+		auto appendSpawnStats = [&](ResourceSpawn* spawn) {
+			if (spawn == nullptr)
+				return;
+
+			struct StatDef {
+				const char* label;
+				int attr;
+			};
+
+			static const StatDef statDefs[] = {
+				{ "OQ", CraftingManager::OQ },
+				{ "CR", CraftingManager::CR },
+				{ "CD", CraftingManager::CD },
+				{ "DR", CraftingManager::DR },
+				{ "FL", CraftingManager::FL },
+				{ "HR", CraftingManager::HR },
+				{ "MA", CraftingManager::MA },
+				{ "PE", CraftingManager::PE },
+				{ "SR", CraftingManager::SR },
+				{ "UT", CraftingManager::UT }
+			};
+
+			bool addedAny = false;
+			for (const auto& def : statDefs) {
+				int val = spawn->getValueOf(def.attr); // or spawn->getAttribute(def.attr) depending on your Core3 branch
+				if (val > 0) {
+					body << (addedAny ? ", " : " (");
+					body << def.label << ": " << val;
+					addedAny = true;
+				}
+			}
+
+			if (addedAny)
+				body << ")";
+		};
+
 		while(familyit.hasNext()) {
 			String family = familyit.getNextKey();
 			auto tValues = typeMap.get(family);
@@ -116,8 +190,20 @@ public:
 				body << "\t" << sType << "\n";
 				auto values = mapped.get(sType);
 
+				/*
 				for(int j = 0; j < values->size(); j++) {
 					body << "\t\t\\#pcontrast1 " << values->get(j) << "\\#.\n";
+				}
+				*/
+
+				for (int j = 0; j < values->size(); j++) {
+					ManagedReference<ResourceSpawn*> spawn = values->get(j);
+					if (spawn == nullptr)
+						continue;
+
+					body << "\t\t\\#pcontrast1 " << spawn->getName() << "\\#.";
+					appendSpawnStats(spawn);
+					body << "\n";
 				}
 			}
 		}

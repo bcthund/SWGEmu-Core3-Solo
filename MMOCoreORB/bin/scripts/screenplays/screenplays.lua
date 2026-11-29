@@ -732,3 +732,7 @@ includeFile("events/ServerEventAutomation.lua")
 
 -- Custom content - Loads last to allow for overrides
 includeFile("../custom_scripts/screenplays/screenplays.lua")
+includeFile("terminal_3dprinter_meds_sp.lua")
+includeFile("terminal_3dprinter_furniture_sp.lua")
+includeFile("terminal_3dprinter_admin_sp.lua")
+includeFile("terminal_swg_academy_sp.lua")

@@ -187,6 +187,11 @@ void SceneObjectImplementation::loadTemplateData(SharedObjectTemplate* templateD
 	containerType = templateData->getContainerType();
 	containerVolumeLimit = templateData->getContainerVolumeLimit();
 
+	// Override backpack container volume limit
+        if (gameObjectType == SceneObjectType::WEARABLECONTAINER) {
+		containerVolumeLimit = 250;
+        }
+
 	if (templateData->getCollisionActionBlockFlags() == 255) { //loading meshes for line of sight
 		templateData->getPortalLayout();
 		templateData->getAppearanceTemplate();

@@ -756,9 +756,9 @@ void PlayerCreationManager::addProfessionStartingItems(CreatureObject* creature,
 	//Set the hams.
 	for (int i = 0; i < 9; ++i) {
 		int mod = professionData->getAttributeMod(i);
-		creature->setBaseHAM(i, mod, false);
-		creature->setHAM(i, mod, false);
-		creature->setMaxHAM(i, mod, false);
+		creature->setBaseHAM(i, mod*2, false);
+		creature->setHAM(i, mod*2, false);
+		creature->setMaxHAM(i, mod*2, false);
 	}
 
 	auto itemTemplates = professionData->getProfessionItems(

@@ -26,6 +26,13 @@ namespace listbox {
 		int getMenuSize(lua_State* L);
 		int getMenuItemName(lua_State* L);
 		int getMenuObjectID(lua_State* L);
+		int setPromptTitle(lua_State* L);
+		int setUsingObject(lua_State* L);
+		int setCallback(lua_State* L);
+		int add(lua_State* L);
+		int setPrompt(lua_State* L);
+		int sendTo(lua_State* L);
+		int setCancelButton(lua_State* L);
 
 	private:
 		Reference<SuiListBox*> realObject;

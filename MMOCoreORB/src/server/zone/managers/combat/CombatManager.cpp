@@ -1139,9 +1139,74 @@ float CombatManager::calculateDamage(CreatureObject* attacker, WeaponObject* wea
 
 	if (attacker->isPlayerCreature()) {
 		if (data.isForceAttack() && !defender->isPlayerCreature())
-			damage *= 2 + System::random(1);
+			damage *= 5 + System::random(1);
 		else if (!data.isForceAttack())
-			damage *= 1.5;
+			damage *= 2.0;
+	} else if (attacker->isPet()) {
+		damage *= 1.5;
+	} else if (attacker->isAiAgent()) {
+		AiAgent* agent = dynamic_cast<AiAgent*>(attacker);
+
+		// Only nerf damage if the NPC is attacking a player/pet OR is inherently aggressive
+		//if (agent != nullptr && (defender->isPlayerCreature() || defender->isPet() || agent->isAggressiveTo(defender))) {
+	    	//	damage *= 0.5f;
+		//}
+
+		// Include damage scaling for group size
+		// Only scale/nerf damage if the NPC is attacking a player/pet OR is inherently aggressive
+		if (agent != nullptr && (defender->isPlayerCreature() || defender->isPet() || agent->isAggressiveTo(defender))) {
+			float baseMultiplier = 0.5f;
+			int groupSize = 1;
+
+			CreatureObject* targetCreature = dynamic_cast<CreatureObject*>(defender);
+
+			if (targetCreature != nullptr) {
+				CreatureObject* groupAnchor = targetCreature;
+
+				if (targetCreature->isPet()) {
+					ManagedReference<CreatureObject*> owner = targetCreature->getLinkedCreature();
+					if (owner != nullptr) {
+						groupAnchor = owner.get();
+					}
+				}
+
+				ManagedReference<GroupObject*> group = groupAnchor->getGroup();
+				if (group != nullptr) {
+				// Verify exact method name on GroupObject in your Core3 build (e.g., getGroupSize())
+				int rawGroupSize = group->getGroupSize();
+				if (rawGroupSize > 1) {
+					groupSize = std::min(rawGroupSize, 8); // Cap at 8 to prevent runaway scaling
+					}
+				}
+
+				// Determine whether the NPC is an animal/creature vs. humanoid
+				// Adjust this check to match your Core3 build's template / flag helpers
+				bool isAnimalNpc = false;
+				auto creatureTemplate = agent->getCreatureTemplate();
+				if (creatureTemplate != nullptr) {
+					// Example: check template/species or creature flag in your build
+					// e.g. !creatureTemplate->isHumanoid() or template path/type check
+					isAnimalNpc = !agent->isHumanoid();
+				}
+
+				float baseMultiplier = 0.5f;
+				float perMemberBonus = 0.05f;
+
+				if (isAnimalNpc) {
+					// Animal NPC scaling example: lower base, steeper pack scaling
+					baseMultiplier = 0.55f;
+					perMemberBonus = 0.10f;
+				} else {
+					// Humanoid NPC scaling example: slightly higher base, steadier group scaling
+					baseMultiplier = 0.35f;
+					perMemberBonus = 0.05f;
+				}
+			}
+
+			// Example: +5% NPC damage per additional group member above 1, still starting from 0.5f base
+			float perMemberBonus = 0.05f * static_cast<float>(groupSize - 1);
+			damage *= (baseMultiplier + perMemberBonus);
+		}
 	}
 
 	if (!data.isForceAttack() && weapon->getAttackType() == SharedWeaponObjectTemplate::MELEEATTACK)
