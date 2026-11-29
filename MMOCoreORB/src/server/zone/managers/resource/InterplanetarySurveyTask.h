@@ -22,6 +22,23 @@ public:
 		surveyData = survey;
 	}
 
+	String formatRemainingTime(uint64 remainingSeconds) {
+		if (remainingSeconds == 0)
+			return "expiring soon";
+
+		uint64 days = remainingSeconds / 86400;
+		uint64 hours = (remainingSeconds % 86400) / 3600;
+		uint64 minutes = (remainingSeconds % 3600) / 60;
+
+		StringBuffer out;
+		if (days > 0)
+			out << days << "d ";
+		if (hours > 0 || days > 0)
+			out << hours << "h ";
+		out << minutes << "m left";
+
+		return out.toString();
+	}
 
 	void run() {
 		// Determine what planet and type, and pull results
@@ -33,36 +50,6 @@ public:
 		// We need to sort this by family name
 		//HashTable<String, Reference<Vector<String>*> > mapped;
 		HashTable<String, Reference<Vector<String>*> > typeMap;
-
-		/*
-		for(int i = 0; i < resources.size(); i++) {
-			resourceSpawn = resources.get(i);
-			String family = resourceSpawn->getFamilyName();
-			String type = resourceSpawn->getFinalClass();
-			String name = resourceSpawn->getName();
-			// map type to family
-			auto list = typeMap.get(family);
-			if (list != nullptr) {
-				if (!list->contains(type))
-					list->add(type);
-			} else {
-				list = new Vector<String>();
-				list->add(type);
-				typeMap.put(family, list);
-			}
-
-			// map type to spawn name
-			auto mlist = mapped.get(type);
-			if (mlist != nullptr) {
-				if (!mlist->contains(name))
-					mlist->add(name);
-			} else {
-				mlist = new Vector<String>();
-				mlist->add(name);
-				mapped.put(type, mlist);
-			}
-		}
-		*/
 
 		HashTable<String, Reference<Vector<ManagedReference<ResourceSpawn*> >*> > mapped;
 		for (int i = 0; i < resources.size(); i++) {
@@ -180,6 +167,11 @@ public:
 				body << ")";
 		};
 
+		// Get current time for despawn calculations
+		Time now;
+		now.updateToCurrentTime();
+		uint64 nowMs = now.getMiliTime();
+
 		while(familyit.hasNext()) {
 			String family = familyit.getNextKey();
 			auto tValues = typeMap.get(family);
@@ -190,19 +182,40 @@ public:
 				body << "\t" << sType << "\n";
 				auto values = mapped.get(sType);
 
-				/*
-				for(int j = 0; j < values->size(); j++) {
-					body << "\t\t\\#pcontrast1 " << values->get(j) << "\\#.\n";
-				}
-				*/
-
 				for (int j = 0; j < values->size(); j++) {
 					ManagedReference<ResourceSpawn*> spawn = values->get(j);
 					if (spawn == nullptr)
 						continue;
 
 					body << "\t\t\\#pcontrast1 " << spawn->getName() << "\\#.";
+
+					// Add stats in parentheses if any are non-zero
 					appendSpawnStats(spawn);
+
+					// Convert to ms if your branch stores getDespawned() in seconds:
+					unsigned long long despawnRaw = spawn->getDespawned();
+					unsigned long long despawnMs = (despawnRaw > 0 && despawnRaw < 100000000000ULL)
+						? despawnRaw * 1000ULL
+						: despawnRaw;
+
+					if (despawnMs > nowMs) {
+						unsigned long long remainingSec = (despawnMs - nowMs) / 1000ULL;
+						unsigned long long days = remainingSec / 86400ULL;
+						unsigned long long hours = (remainingSec % 86400ULL) / 3600ULL;
+						unsigned long long minutes = (remainingSec % 3600ULL) / 60ULL;
+
+						body << " - ";
+						if (days > 0)
+							body << days << "d ";
+						if (hours > 0 || days > 0)
+							body << hours << "h ";
+						body << minutes << "m left";
+					} else if (spawn->isEnergy() || despawnRaw == 0) {
+						body << " - persistent";
+					} else {
+						body << " - expiring soon";
+					}
+
 					body << "\n";
 				}
 			}
