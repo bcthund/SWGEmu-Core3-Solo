@@ -1067,56 +1067,6 @@ function TerminalSWGAcademy:handleSuiSelection(pPlayer, pSui, eventIndex, ...)
         return 0
 end
 
---[[
-function TerminalSWGAcademy:processPurchase(pPlayer, item)
-	if (pPlayer == nil or item == nil or item.skill == nil) then
-		return
-	end
-
-	local player = LuaCreatureObject(pPlayer)
-
-	-- 1. Check if the player already knows the skill
-	if (player:hasSkill(item.skill)) then
-		player:sendSystemMessage("You already possess the skill: " .. item.name .. ".")
-		return
-	end
-
-	-- 2. Check credits before attempting to train
-	local cost = item.cost or 0
-	local cash = player:getCashCredits()
-	local bank = player:getBankCredits()
-
-	if ((cash + bank) < cost) then
-		player:sendSystemMessage("Insufficient funds. Training " .. item.name .. " requires " .. cost .. " credits.")
-		return
-	end
-
-	-- 3. Attempt to grant the skill via Core3 SkillManager
-	-- In Core3, awardSkill checks prerequisites, required XP, and available skill points.
-	awardSkill(pPlayer, item.skill)
-
-	-- 4. Verify the skill was actually granted before charging credits
-	if (not player:hasSkill(item.skill)) then
-		player:sendSystemMessage("You do not meet the prerequisites, XP requirements, or skill point cap for " .. item.name .. ".")
-		return
-	end
-
-	-- 5. Deduct credits (cash first, then bank)
-	if (cost > 0) then
-		if (cash >= cost) then
-			player:subtractCashCredits(cost)
-		else
-			local remainder = cost - cash
-			player:subtractCashCredits(cash)
-			player:subtractBankCredits(remainder)
-		end
-	end
-
-	player:sendSystemMessage("You have trained " .. item.name .. " for " .. cost .. " credits.")
-	player:playEffect("clienteffect/level_granted.cef", "")
-end
-]]
-
 function TerminalSWGAcademy:processPurchase(pPlayer, item)
 	if (pPlayer == nil or item == nil or item.skill == nil or item.skill == "") then
 		return

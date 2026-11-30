@@ -1,4 +1,26 @@
 {
-    "Lua.workspace.maxPreload": 10000,
-    "cmake.sourceDirectory": "/home/swgemu/workspace/Core3/MMOCoreORB"
+    "Lua.workspace.maxPreload": 50000,
+    "cmake.sourceDirectory": "${workspaceFolder}/MMOCoreORB",
+    "cmake.buildDirectory": "${workspaceFolder}/MMOCoreORB/build/unix/ninja-debug",
+    "Lua.runtime.version": "Lua 5.3",
+    "Lua.workspace.library": [
+        "${workspaceFolder}/.vscode/core3_globals.lua",
+        "${workspaceFolder}/MMOCoreORB/bin/scripts"
+    ],
+    "Lua.diagnostics.libraryFiles": "Disable",
+    "Lua.diagnostics.disable": [
+        "undefined-global",
+        "lowercase-global",
+        "need-check-nil"
+    ],
+    "C_Cpp.default.compileCommands": "${workspaceFolder}/MMOCoreORB/build/unix/ninja-debug/compile_commands.json",
+    "C_Cpp.default.cppStandard": "c++17",
+    "C_Cpp.default.includePath": [
+        "${workspaceFolder}/MMOCoreORB/src",
+        "${workspaceFolder}/MMOCoreORB/src/autogen",
+        "${workspaceFolder}/MMOCoreORB/utils/engine3/MMOEngine/src"
+    ],
+    "cmake.configureSettings": {
+    "CMAKE_BUILD_TYPE": "Debug"
+}
 }
