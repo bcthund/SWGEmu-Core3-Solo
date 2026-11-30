@@ -1,11 +1,53 @@
-#!/bin/bash -xe
+#!/bin/bash -e
 
 source ~/.env
 
-clear
+BUILD_CLEAN=false
+BUILD_NOCACHE=false
+ASAN=false
+BUILD_TYPE=""
+TARGET_SUFFIX=""
 
-while [ ! -d .git -a ! -f .git -a "$PWD" != $HOME -a "$PWD" != "/" ];
-do
+while [ $# -gt 0 ]; do
+        case "$1" in
+                clean )   BUILD_CLEAN=true ;;
+                nocache ) BUILD_NOCACHE=true ;;
+                asan )
+                        ASAN=true
+                        BUILD_TYPE="RelWithDebInfo"
+                        TARGET_SUFFIX="ninja-relwithdebinfo"
+                        ;;
+                debug )
+                        BUILD_TYPE="Debug"
+                        TARGET_SUFFIX="ninja-debug"
+                        ;;
+                release )
+                        BUILD_TYPE="Release"
+                        TARGET_SUFFIX="ninja-release"
+                        ;;
+                relwithdebinfo )
+                        BUILD_TYPE="RelWithDebInfo"
+                        TARGET_SUFFIX="ninja-relwithdebinfo"
+                        ;;
+                * )
+                        echo "Unknown option: $1"
+                        echo "Usage: $0 <debug|release|relwithdebinfo|asan> [clean] [nocache]"
+                        exit 1
+                        ;;
+        esac
+        shift
+done
+
+if [ -z "$BUILD_TYPE" ]; then
+        echo "Error: You must specify a build type ('debug', 'release', 'relwithdebinfo', or 'asan')."
+        echo "Usage: $0 <debug|release|relwithdebinfo|asan> [clean] [nocache]"
+        exit 1
+fi
+
+clear
+set -x
+
+while [ ! -d .git -a ! -f .git -a "$PWD" != "$HOME" -a "$PWD" != "/" ]; do
         cd ..
 done
 
@@ -15,27 +57,13 @@ else
         cd ~/workspace/Core3/MMOCoreORB
 fi
 
-export CMAKE_ARGS="-DCMAKE_BUILD_TYPE=Debug -DENABLE_BUILD_CLIENT=OFF ${CMAKE_ARGS}"
-export CMAKE_ARGS="${CMAKE_ARGS} "'-DCMAKE_CXX_FLAGS="-DNDEBUG=1"'
-
-BUILD_CLEAN=false
-BUILD_NOCACHE=false
-ASAN=false
-
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
 
-while [ $# -gt 0 ]
-do
-        case $1 in
-                clean ) BUILD_CLEAN=true ;;
-                nocache ) BUILD_NOCACHE=true ;;
-                asan ) ASAN=true ;;
-        esac
-        shift
-done
+export CMAKE_ARGS="-DCMAKE_BUILD_TYPE=${BUILD_TYPE} -DENABLE_BUILD_CLIENT=OFF ${CMAKE_ARGS}"
+export CMAKE_ARGS="${CMAKE_ARGS} "'-DCMAKE_CXX_FLAGS="-DNDEBUG=1"'
 
-if $ASAN; then
-        export CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_ASAN=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo"
+if [ "$ASAN" = true ]; then
+        export CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_ASAN=ON"
 fi
 
 (
@@ -48,22 +76,22 @@ fi
         done
 )
 
-figlet -f banner $BRANCH
+figlet -f banner "${BRANCH} (${BUILD_TYPE})"
 
 renice 15 -p $$
 
-if $BUILD_NOCACHE; then
+if [ "$BUILD_NOCACHE" = true ]; then
         ccache --clear
 fi
 
-if $BUILD_CLEAN; then
-        make clean-ninja-debug CMAKE_ARGS="${CMAKE_ARGS}"
+if [ "$BUILD_CLEAN" = true ]; then
+        make "clean-${TARGET_SUFFIX}" CMAKE_ARGS="${CMAKE_ARGS}" || true
 fi
 
 ccache -z
 
-if fgrep "build-ninja-debug" Makefile; then
-        time make build-ninja-debug CMAKE_ARGS="${CMAKE_ARGS}"
+if fgrep -q "build-${TARGET_SUFFIX}" Makefile; then
+        time make "build-${TARGET_SUFFIX}" CMAKE_ARGS="${CMAKE_ARGS}"
 else
         export MAKE=$(type -P make)' -j'$(nproc)
         time make build-cmake-with-idl -j$(nproc) CMAKE_ARGS="${CMAKE_ARGS}"

@@ -1,49 +1,331 @@
-#!/bin/bash -x
+#!/bin/bash
 
 source ~/.env
 
-if pgrep core3; then
-    echo "** Already running **"
-    exit 123
+RED='\033[1;31m'
+YELLOW='\033[1;33m'
+GREEN='\033[1;32m'
+CYAN='\033[1;36m'
+RESET='\033[0m'
+
+MODE=""
+DO_CLEAN=false
+DO_BUILD=false
+DO_STOP=false
+DO_STATUS=false
+
+print_usage() {
+    echo "Usage: $0 <debug|release|relwithdebinfo|asan> [build] [clean]"
+    echo "       $0 stop [clean]"
+    echo "       $0 clean   (wipes databases/logs without starting the server)"
+    echo "       $0 status"
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        debug )          MODE="debug" ;;
+        release )        MODE="release" ;;
+        relwithdebinfo ) MODE="relwithdebinfo" ;;
+        asan )           MODE="asan" ;;
+        clean )          DO_CLEAN=true ;;
+        build )          DO_BUILD=true ;;
+        stop )           DO_STOP=true ;;
+        status )         DO_STATUS=true ;;
+        * )
+            echo "Unknown option: $1"
+            print_usage
+            exit 1
+            ;;
+    esac
+    shift
+done
+
+# Require at least one valid action
+if [ -z "$MODE" ] && [ "$DO_CLEAN" = false ] && [ "$DO_STOP" = false ] && [ "$DO_STATUS" = false ]; then
+    echo "Error: You must specify a build type ('debug', 'release', 'relwithdebinfo', or 'asan'), 'stop', 'clean', or 'status'."
+    print_usage
+    exit 1
 fi
 
-cd $HOME/workspace/Core3/MMOCoreORB/bin
+if [ "$DO_STATUS" = true ] && { [ -n "$MODE" ] || [ "$DO_BUILD" = true ] || [ "$DO_STOP" = true ] || [ "$DO_CLEAN" = true ]; }; then
+    echo "Error: 'status' cannot be combined with other options."
+    print_usage
+    exit 1
+fi
 
+if [ "$DO_STOP" = true ] && { [ -n "$MODE" ] || [ "$DO_BUILD" = true ]; }; then
+    echo "Error: 'stop' cannot be combined with a start mode or 'build'."
+    print_usage
+    exit 1
+fi
+
+if [ "$DO_BUILD" = true ] && [ -z "$MODE" ]; then
+    echo "Error: 'build' requires a build type ('debug', 'release', 'relwithdebinfo', or 'asan')."
+    print_usage
+    exit 1
+fi
+
+# Helper function to detect the compiled binary's build type
+detect_binary_mode() {
+    local BIN_PATH="$HOME/workspace/Core3/MMOCoreORB/bin/core3"
+    local BUILD_BASE="$HOME/workspace/Core3/MMOCoreORB/build/unix"
+
+    if [ ! -f "$BIN_PATH" ]; then
+        echo "missing"
+        return
+    fi
+
+    if ldd "$BIN_PATH" 2>/dev/null | grep -q "asan" || nm -u "$BIN_PATH" 2>/dev/null | grep -q "__asan_init"; then
+        echo "asan"
+    elif [ -f "${BUILD_BASE}/ninja-debug/core3" ] && cmp -s "$BIN_PATH" "${BUILD_BASE}/ninja-debug/core3"; then
+        echo "debug"
+    elif [ -f "${BUILD_BASE}/ninja-release/core3" ] && cmp -s "$BIN_PATH" "${BUILD_BASE}/ninja-release/core3"; then
+        echo "release"
+    elif [ -f "${BUILD_BASE}/ninja-relwithdebinfo/core3" ] && cmp -s "$BIN_PATH" "${BUILD_BASE}/ninja-relwithdebinfo/core3"; then
+        echo "relwithdebinfo"
+    else
+        local FILE_OUT
+        FILE_OUT=$(file "$BIN_PATH")
+        if [[ "$FILE_OUT" == *"not stripped"* ]] && [[ "$FILE_OUT" != *"with debug_info"* ]]; then
+            echo "release"
+        elif [[ "$FILE_OUT" == *"with debug_info"* ]]; then
+            echo "debug or relwithdebinfo"
+        else
+            echo "unknown"
+        fi
+    fi
+}
+
+# Handle 'status' command
+if [ "$DO_STATUS" = true ]; then
+    PID=$(pgrep -x core3)
+    DETECTED_MODE=$(detect_binary_mode)
+
+    echo -e "${CYAN}==================== SWGEmu Core3 Status ====================${RESET}"
+    if [ -n "$PID" ]; then
+        UPTIME=$(ps -p "$PID" -o etime= | xargs)
+        MEM_RSS=$(ps -p "$PID" -o rss= | awk '{printf "%.2f GB", $1/1024/1024}')
+        echo -e " Server State  : ${GREEN}RUNNING${RESET} (PID: ${PID})"
+        echo -e " Uptime        : ${UPTIME}"
+        echo -e " Memory (RSS)  : ${MEM_RSS}"
+    else
+        echo -e " Server State  : ${RED}STOPPED${RESET}"
+    fi
+
+    echo -e " Binary Build  : ${DETECTED_MODE^^}"
+
+    if screen -list | grep -q "swgemu-server"; then
+        echo -e " Screen Session: ${GREEN}Active ('swgemu-server')${RESET}"
+    else
+        echo -e " Screen Session: None"
+    fi
+    echo -e "${CYAN}=============================================================${RESET}"
+    exit 0
+fi
+
+# Function to cleanly shut down a running core3 instance
+stop_running_server() {
+    local PID
+    PID=$(pgrep -x core3)
+    if [ -z "$PID" ]; then
+        return 0
+    fi
+
+    echo -e "${YELLOW}core3 is currently running (PID: ${PID}). Initiating clean shutdown...${RESET}"
+
+    if screen -list | grep -q "swgemu-server"; then
+        screen -S swgemu-server -p 0 -X stuff "shutdown$(printf \\r)" 2>/dev/null
+    fi
+    kill -INT "$PID" 2>/dev/null
+
+    local WAIT=0
+    while pgrep -x core3 > /dev/null; do
+        sleep 1
+        WAIT=$((WAIT + 1))
+        if [ $((WAIT % 5)) -eq 0 ]; then
+            echo "Waiting for core3 to finish saving databases... (${WAIT}s / 60s)"
+        fi
+        if [ "$WAIT" -ge 60 ]; then
+            echo -e "${RED}core3 did not exit after 60s. Force-killing process...${RESET}"
+            kill -9 "$PID" 2>/dev/null
+            sleep 1
+            break
+        fi
+    done
+
+    screen -S swgemu-server -X quit 2>/dev/null
+    echo -e "${GREEN}core3 stopped cleanly.${RESET}"
+}
+
+# Handle 'stop' command
+if [ "$DO_STOP" = true ]; then
+    if pgrep -x core3 > /dev/null; then
+        stop_running_server
+    else
+        echo "core3 is not currently running."
+    fi
+
+    if [ "$DO_CLEAN" = false ]; then
+        exit 0
+    fi
+fi
+
+# Handle already-running core3 instance before start/build/clean
+if pgrep -x core3 > /dev/null; then
+    if [ "$DO_BUILD" = true ]; then
+        stop_running_server
+    else
+        echo -e "${YELLOW}** core3 is already running (PID: $(pgrep -x core3)) **${RESET}"
+        read -r -p "Do you want to cleanly shut it down first? (y/N): " RESTART_CONFIRM
+        if [[ "$RESTART_CONFIRM" =~ ^[Yy]$ ]]; then
+            stop_running_server
+        else
+            echo "Leaving existing server running. Exiting."
+            exit 123
+        fi
+    fi
+fi
+
+# Run build.sh if 'build' option was specified
+if [ "$DO_BUILD" = true ]; then
+    SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE}")" && pwd)"
+    if [ -x "${SCRIPT_DIR}/build.sh" ]; then
+        BUILD_SCRIPT="${SCRIPT_DIR}/build.sh"
+    elif [ -x "$HOME/bin/build.sh" ]; then
+        BUILD_SCRIPT="$HOME/bin/build.sh"
+    elif [ -x "$HOME/workspace/Core3/build.sh" ]; then
+        BUILD_SCRIPT="$HOME/workspace/Core3/build.sh"
+    else
+        echo -e "${RED}** Error: Could not locate executable build.sh **${RESET}"
+        exit 1
+    fi
+
+    echo -e "${GREEN}Running ${BUILD_SCRIPT} ${MODE}...${RESET}"
+    "$BUILD_SCRIPT" "$MODE" || {
+        echo -e "${RED}** Build failed! Aborting startup. **${RESET}"
+        exit 1
+    }
+fi
+
+cd "$HOME/workspace/Core3/MMOCoreORB/bin" || exit 1
+
+if [ -n "$MODE" ] && [ ! -f "./core3" ]; then
+    echo "** Error: core3 binary not found in $(pwd). Run build.sh first. **"
+    exit 1
+fi
+
+# Detect compiled binary mode and warn in RED if it mismatches requested MODE
+if [ -n "$MODE" ]; then
+    DETECTED_MODE=$(detect_binary_mode)
+
+    MISMATCH=false
+    if [ "$DETECTED_MODE" = "debug or relwithdebinfo" ]; then
+        if [ "$MODE" != "debug" ] && [ "$MODE" != "relwithdebinfo" ]; then
+            MISMATCH=true
+        fi
+    elif [ "$DETECTED_MODE" != "unknown" ] && [ "$DETECTED_MODE" != "$MODE" ]; then
+        MISMATCH=true
+    fi
+
+    if [ "$MISMATCH" = true ]; then
+        echo -e "${RED}==================================================================${RESET}"
+        echo -e "${RED} WARNING: BINARY BUILD MISMATCH DETECTED!${RESET}"
+        echo -e "${RED} Requested run mode : ${MODE^^}${RESET}"
+        echo -e "${RED} Detected binary    : ${DETECTED_MODE^^}${RESET}"
+        echo -e "${RED} Run './build.sh ${MODE}' (or '$0 ${MODE} build') first.${RESET}"
+        echo -e "${RED}==================================================================${RESET}"
+        read -r -p "Are you sure you want to continue anyway? (y/N): " MISMATCH_CONFIRM
+        if [[ ! "$MISMATCH_CONFIRM" =~ ^[Yy]$ ]]; then
+            echo "Aborting startup due to binary mismatch."
+            exit 1
+        fi
+    fi
+fi
+
+# Safety confirmation for destructive 'clean' wipe
+if [ "$DO_CLEAN" = true ]; then
+    CONFIRM_CODE=$(printf "%04d" $((RANDOM % 10000)))
+    echo -e "${YELLOW}==================================================================${RESET}"
+    echo -e "${YELLOW} WARNING: 'clean' WILL PERMANENTLY WIPE ALL WORLD DATABASES,${RESET}"
+    echo -e "${YELLOW}          CHARACTERS, NON-ADMIN ACCOUNTS, LOGS, AND NAVMESHES!${RESET}"
+    echo -e "${YELLOW}==================================================================${RESET}"
+    if [ -z "$MODE" ]; then
+        echo -e "${YELLOW} NOTE: No release type was specified.${RESET}"
+        echo -e "${YELLOW}       The server WILL NOT be started after cleaning.${RESET}"
+        echo -e "${YELLOW}==================================================================${RESET}"
+    fi
+    read -r -p "Type ${CONFIRM_CODE} to confirm full database wipe: " USER_INPUT
+
+    if [ "$USER_INPUT" != "$CONFIRM_CODE" ]; then
+        echo "Confirmation code mismatch. Aborting."
+        exit 1
+    fi
+fi
+
+# Rotate logs
 if [ -f "screenlog.0" ]; then
-    for i in 5 4 3 2 1
-    do
-        let "j=$i-1"
-        mv o_screenlog.${j}.gz o_screenlog.${i}.gz 2> /dev/null
-        mv log/o_player.${j}.log.gz log/o_player.${i}.log.gz 2> /dev/null
+    for i in 5 4 3 2 1; do
+        j=$((i - 1))
+        mv "o_screenlog.${j}.gz" "o_screenlog.${i}.gz" 2> /dev/null
+        mv "log/o_player.${j}.log.gz" "log/o_player.${i}.log.gz" 2> /dev/null
     done
 
     mv screenlog.0 o_screenlog.0 2> /dev/null
-
     gzip -f o_screenlog.0 2> /dev/null
 fi
 
 (
-    echo "$* $(date)"
+    if [ -n "$MODE" ]; then
+        echo "Starting Core3 in [${MODE^^}] mode at $(date)"
+        echo "Binary info: $(file ./core3)"
+    else
+        echo "Running standalone database/log clean at $(date)"
+    fi
     set -x
-    if [ "X$1" = "Xclean" ]; then
+
+    if [ "$DO_CLEAN" = true ]; then
         rm -f databases/*
         mysql swgemu -vvvvv -e "truncate characters; delete from accounts where username != 'admin';"
         mysql swgemu -vvvvv -e "alter table accounts alter admin_level set default 15;"
-        find log -name \*.log | while read f
-    do
-        cp /dev/null $f
-    done
-    rm -fr navmeshes exports databases/navmesh.db
-    mkdir navmeshes exports
-    sleep 5
+        find log -name \*.log | while read -r f; do
+            cp /dev/null "$f"
+        done
+        rm -fr navmeshes exports databases/navmesh.db
+        mkdir -p navmeshes exports
+        sleep 5
     fi
 
-    mysql swgemu -vvvvv -e "update galaxy set address = '${GALAXY_ADDRESS}';select * from galaxy;"
-    mysql swgemu -vvvvv -e "update accounts set salt='', password=sha1('${ADMIN_PASS}') where username = 'admin';"
+    mysql swgemu -vvvvv -e "update galaxy set address = '${GALAXY_ADDRESS}'; select * from galaxy;"
+    if [ "$MODE" = "debug" ] || [ "$MODE" = "asan" ]; then
+        mysql swgemu -vvvvv -e "update accounts set salt='', password=sha1('${ADMIN_PASS}') where username = 'admin';"
+    fi
 ) 2>&1 | tee screenlog.0
 
-export ASAN_OPTIONS='atexit=1:stats=1:detect_stack_use_after_return=1'
+if [ -z "$MODE" ]; then
+    echo "=================================================================="
+    echo " Clean complete. No release type was given,"
+    echo " so the server has NOT been started."
+    echo "=================================================================="
+    exit 0
+fi
 
-screen -dmS swgemu-server -L -- gdb --quiet --command=~/bin/gdb_settings ${PWD}/core3
-
-screen -D -RR swgemu-server
+case "$MODE" in
+    debug )
+    unset ASAN_OPTIONS
+    echo "Launching Core3 [DEBUG] under gdb in screen session 'swgemu-server'..."
+    screen -dmS swgemu-server -L -- gdb --quiet --command=~/bin/gdb_settings "${PWD}/core3"
+    screen -D -RR swgemu-server
+    ;;
+    asan )
+    export ASAN_OPTIONS='atexit=1:stats=1:detect_stack_use_after_return=1'
+    echo "Launching Core3 [ASAN] under gdb in screen session 'swgemu-server'..."
+    screen -dmS swgemu-server -L -- gdb --quiet --command=~/bin/gdb_settings "${PWD}/core3"
+    screen -D -RR swgemu-server
+    ;;
+    release|relwithdebinfo )
+    unset ASAN_OPTIONS
+    echo "Launching Core3 [${MODE^^}] in detached screen session 'swgemu-server'..."
+    screen -dmS swgemu-server -L -- "${PWD}/core3"
+    echo "Server started in background. Attach anytime with: screen -r swgemu-server"
+    ;;
+esac
