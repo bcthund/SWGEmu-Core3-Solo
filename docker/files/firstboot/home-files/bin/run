@@ -7,19 +7,39 @@ YELLOW='\033[1;33m'
 GREEN='\033[1;32m'
 CYAN='\033[1;36m'
 RESET='\033[0m'
+LIGHT_GREY='\033[0;37m'
 
 MODE=""
 DO_CLEAN=false
 DO_BUILD=false
 DO_STOP=false
 DO_STATUS=false
+DO_ATTACH=false
+SHUTDOWN_MODE="infinite"   # "infinite", "nowait", or "timed"
+SHUTDOWN_TIMEOUT=0
+DO_SET_GALAXY=false
+CUSTOM_GALAXY_ADDRESS=""
+DO_WIPE_ADMIN=false
+
+echo
 
 print_usage() {
-    echo "Usage: $0 <debug|release|relwithdebinfo|asan> [build] [clean]"
-    echo "       $0 stop [clean]"
-    echo "       $0 clean   (wipes databases/logs without starting the server)"
+    echo "Usage: $0 <debug|release|relwithdebinfo|asan> [build] [clean] [options]"
+    echo "       $0 stop [clean] [options]"
+    echo "       $0 clean [options]   (wipes databases/logs without starting the server)"
     echo "       $0 status"
+    echo "       $0 -a | --attach     (attach to an already-running screen session)"
+    echo ""
+    echo "Options:"
+    echo "  -a, --attach                Attach to the 'swgemu-server' screen console after starting (or standalone)"
+    echo "  -n, --shutdown-nowait       Abort immediately if core3 is already running"
+    echo "  -w, --shutdown-wait <sec>   Wait <sec> seconds after build/signal before force-killing"
+    echo "      --set-galaxy [addr]     Update galaxy address in DB (defaults to \${GALAXY_ADDRESS} if omitted)"
+    echo "      --wipe-admin            Reset 'admin' account password to \${ADMIN_PASS} (unsalted SHA1)"
+    echo "  -h, --help                  Show this help message"
+    echo "  (default shutdown)          Wait indefinitely until core3 finishes saving and exits"
 }
+
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -31,6 +51,55 @@ while [ $# -gt 0 ]; do
         build )          DO_BUILD=true ;;
         stop )           DO_STOP=true ;;
         status )         DO_STATUS=true ;;
+        -a|--attach )
+            DO_ATTACH=true
+            ;;
+        -n|--shutdown-nowait )
+            SHUTDOWN_MODE="nowait"
+            ;;
+        -w|--shutdown-wait )
+            if [ -z "$2" ] || ! [[ "$2" =~ ^[0-9]+$ ]]; then
+                echo "Error: $1 requires a non-negative integer number of seconds."
+                print_usage
+                exit 1
+            fi
+            SHUTDOWN_MODE="timed"
+            SHUTDOWN_TIMEOUT="$2"
+            shift
+            ;;
+        --shutdown-wait=* )
+            VAL="${1#*=}"
+            if ! [[ "$VAL" =~ ^[0-9]+$ ]]; then
+                echo "Error: --shutdown-wait requires a non-negative integer number of seconds."
+                print_usage
+                exit 1
+            fi
+            SHUTDOWN_MODE="timed"
+            SHUTDOWN_TIMEOUT="$VAL"
+            ;;
+        --set-galaxy )
+            DO_SET_GALAXY=true
+            if [ -n "$2" ] && [[ "$2" != -* ]] && [[ ! "$2" =~ ^(debug|release|relwithdebinfo|asan|clean|build|stop|status)$ ]]; then
+                CUSTOM_GALAXY_ADDRESS="$2"
+                shift
+            else
+                CUSTOM_GALAXY_ADDRESS="${GALAXY_ADDRESS}"
+            fi
+            ;;
+        --set-galaxy=* )
+            DO_SET_GALAXY=true
+            CUSTOM_GALAXY_ADDRESS="${1#*=}"
+            if [ -z "$CUSTOM_GALAXY_ADDRESS" ]; then
+                CUSTOM_GALAXY_ADDRESS="${GALAXY_ADDRESS}"
+            fi
+            ;;
+        --wipe-admin )
+            DO_WIPE_ADMIN=true
+            ;;
+        -h|--help )
+            print_usage
+            exit 0
+            ;;
         * )
             echo "Unknown option: $1"
             print_usage
@@ -40,27 +109,43 @@ while [ $# -gt 0 ]; do
     shift
 done
 
+# Allow standalone '-a' / '--attach' to connect to an active session
+if [ "$DO_ATTACH" = true ] && [ -z "$MODE" ] && [ "$DO_CLEAN" = false ] && [ "$DO_BUILD" = false ] && [ "$DO_STOP" = false ] && [ "$DO_STATUS" = false ] && [ "$DO_SET_GALAXY" = false ] && [ "$DO_WIPE_ADMIN" = false ]; then
+    if screen -list | grep -q "swgemu-server"; then
+        exec screen -D -RR swgemu-server
+    else
+        echo -e "${RED}No active 'swgemu-server' screen session found.${RESET}"
+        exit 1
+    fi
+fi
+
 # Require at least one valid action
 if [ -z "$MODE" ] && [ "$DO_CLEAN" = false ] && [ "$DO_STOP" = false ] && [ "$DO_STATUS" = false ]; then
-    echo "Error: You must specify a build type ('debug', 'release', 'relwithdebinfo', or 'asan'), 'stop', 'clean', or 'status'."
+    echo "Error: You must specify a build type ('debug', 'release', 'relwithdebinfo', or 'asan'), 'stop', 'clean', 'status', or '--attach'."
     print_usage
     exit 1
 fi
 
-if [ "$DO_STATUS" = true ] && { [ -n "$MODE" ] || [ "$DO_BUILD" = true ] || [ "$DO_STOP" = true ] || [ "$DO_CLEAN" = true ]; }; then
+if [ "$DO_STATUS" = true ] && { [ -n "$MODE" ] || [ "$DO_BUILD" = true ] || [ "$DO_STOP" = true ] || [ "$DO_CLEAN" = true ] || [ "$DO_ATTACH" = true ] || [ "$DO_SET_GALAXY" = true ] || [ "$DO_WIPE_ADMIN" = true ]; }; then
     echo "Error: 'status' cannot be combined with other options."
     print_usage
     exit 1
 fi
 
-if [ "$DO_STOP" = true ] && { [ -n "$MODE" ] || [ "$DO_BUILD" = true ]; }; then
-    echo "Error: 'stop' cannot be combined with a start mode or 'build'."
+if [ "$DO_STOP" = true ] && { [ -n "$MODE" ] || [ "$DO_BUILD" = true ] || [ "$DO_ATTACH" = true ]; }; then
+    echo "Error: 'stop' cannot be combined with a start mode, 'build', or '--attach'."
     print_usage
     exit 1
 fi
 
 if [ "$DO_BUILD" = true ] && [ -z "$MODE" ]; then
     echo "Error: 'build' requires a build type ('debug', 'release', 'relwithdebinfo', or 'asan')."
+    print_usage
+    exit 1
+fi
+
+if [ "$DO_ATTACH" = true ] && [ -z "$MODE" ]; then
+    echo "Error: '--attach' requires a start mode (or must be used by itself)."
     print_usage
     exit 1
 fi
@@ -123,44 +208,114 @@ if [ "$DO_STATUS" = true ]; then
     exit 0
 fi
 
-# Function to cleanly shut down a running core3 instance
-stop_running_server() {
+# Step 1: Send non-blocking clean shutdown signal to a running core3 instance
+initiate_server_shutdown() {
     local PID
     PID=$(pgrep -x core3)
     if [ -z "$PID" ]; then
         return 0
     fi
 
-    echo -e "${YELLOW}core3 is currently running (PID: ${PID}). Initiating clean shutdown...${RESET}"
+    local LOG_FILE="$HOME/workspace/Core3/MMOCoreORB/bin/screenlog.0"
+    local UPTIME
+    UPTIME=$(ps -p "$PID" -o etime= | xargs)
+
+    # Abort if core3 is still starting up ('READY' not yet in screenlog.0) unless -n / --shutdown-nowait was passed
+    if [ -f "$LOG_FILE" ] && ! grep -q "READY" "$LOG_FILE"; then
+        if [ "$SHUTDOWN_MODE" != "nowait" ]; then
+            echo -e "${RED}==================================================================${RESET}"
+            echo -e "${RED} ERROR: core3 (PID: ${PID}, uptime: ${UPTIME}) is STILL STARTING UP!${RESET}"
+            echo -e "${RED} ('READY' has not appeared in screenlog.0 yet)${RESET}"
+            echo -e "${RED} Aborting to avoid interrupting server initialization.${RESET}"
+            echo -e "${RED} Pass -n or --shutdown-nowait to force shutdown anyway.${RESET}"
+            echo -e "${RED}==================================================================${RESET}"
+            exit 123
+        fi
+        echo -e "${YELLOW}core3 is still starting up, but --shutdown-nowait (-n) was passed. Proceeding with shutdown...${RESET}"
+    elif [ "$SHUTDOWN_MODE" = "nowait" ]; then
+        echo -e "${RED}** core3 is already running (PID: ${PID}) and --shutdown-nowait (-n) was specified. Aborting. **${RESET}"
+        exit 123
+    fi
+
+    echo -e "${YELLOW}core3 is currently running (PID: ${PID}). Initiating clean background shutdown...${RESET}"
+
+    local PARENT_COMM
+    PARENT_COMM=$(ps -o comm= -p "$(ps -o ppid= -p "$PID" | xargs)" 2>/dev/null)
 
     if screen -list | grep -q "swgemu-server"; then
+        if [[ "$PARENT_COMM" == *"gdb"* ]]; then
+            screen -S swgemu-server -p 0 -X stuff "c$(printf \\r)" 2>/dev/null
+            sleep 0.2
+        fi
         screen -S swgemu-server -p 0 -X stuff "shutdown$(printf \\r)" 2>/dev/null
     fi
-    kill -INT "$PID" 2>/dev/null
+
+    if [[ "$PARENT_COMM" != *"gdb"* ]]; then
+        kill -INT "$PID" 2>/dev/null
+    fi
+}
+
+# Step 2: Wait for core3 to finish exiting according to SHUTDOWN_MODE
+wait_for_server_shutdown() {
+    local PID
+    PID=$(pgrep -x core3)
+
+    if [ -z "$PID" ]; then
+        if screen -list | grep -q "swgemu-server"; then
+            screen -S swgemu-server -p 0 -X stuff "quit$(printf \\r)y$(printf \\r)" 2>/dev/null
+            sleep 0.5
+            screen -S swgemu-server -X quit 2>/dev/null
+        fi
+        echo -e "${GREEN}core3 has finished shutting down cleanly.${RESET}"
+        return 0
+    fi
+
+    if [ "$SHUTDOWN_MODE" = "timed" ]; then
+        echo -e "${YELLOW}core3 (PID: ${PID}) is still shutting down. Waiting up to ${SHUTDOWN_TIMEOUT}s...${RESET}"
+    else
+        echo -e "${YELLOW}core3 (PID: ${PID}) is still shutting down. Waiting indefinitely for database save to complete...${RESET}"
+    fi
 
     local WAIT=0
     while pgrep -x core3 > /dev/null; do
-        sleep 1
-        WAIT=$((WAIT + 1))
-        if [ $((WAIT % 5)) -eq 0 ]; then
-            echo "Waiting for core3 to finish saving databases... (${WAIT}s / 60s)"
-        fi
-        if [ "$WAIT" -ge 60 ]; then
-            echo -e "${RED}core3 did not exit after 60s. Force-killing process...${RESET}"
+        if [ "$SHUTDOWN_MODE" = "timed" ] && [ "$WAIT" -ge "$SHUTDOWN_TIMEOUT" ]; then
+            echo -e "${RED}core3 did not exit after ${SHUTDOWN_TIMEOUT}s. Force-killing process...${RESET}"
             kill -9 "$PID" 2>/dev/null
             sleep 1
             break
         fi
+
+        sleep 1
+        WAIT=$((WAIT + 1))
+
+        if [ $((WAIT % 5)) -eq 0 ]; then
+            if [ "$SHUTDOWN_MODE" = "timed" ]; then
+                echo "Waiting for core3 to finish saving databases... (${WAIT}s / ${SHUTDOWN_TIMEOUT}s)"
+            else
+                echo "Waiting for core3 to finish saving databases... (${WAIT}s elapsed)"
+            fi
+        fi
     done
 
-    screen -S swgemu-server -X quit 2>/dev/null
+    if screen -list | grep -q "swgemu-server"; then
+        screen -S swgemu-server -p 0 -X stuff "quit$(printf \\r)y$(printf \\r)" 2>/dev/null
+        sleep 0.5
+        screen -S swgemu-server -X quit 2>/dev/null
+    fi
     echo -e "${GREEN}core3 stopped cleanly.${RESET}"
 }
 
-# Handle 'stop' command
+# Initiate shutdown immediately if core3 is running (runs in parallel with build if 'build' was specified)
+SHUTDOWN_INITIATED=false
+if pgrep -x core3 > /dev/null; then
+    initiate_server_shutdown
+    SHUTDOWN_INITIATED=true
+fi
+
+# Handle standalone 'stop' command
 if [ "$DO_STOP" = true ]; then
-    if pgrep -x core3 > /dev/null; then
-        stop_running_server
+    if [ "$SHUTDOWN_INITIATED" = true ]; then
+        wait_for_server_shutdown
     else
         echo "core3 is not currently running."
     fi
@@ -170,23 +325,7 @@ if [ "$DO_STOP" = true ]; then
     fi
 fi
 
-# Handle already-running core3 instance before start/build/clean
-if pgrep -x core3 > /dev/null; then
-    if [ "$DO_BUILD" = true ]; then
-        stop_running_server
-    else
-        echo -e "${YELLOW}** core3 is already running (PID: $(pgrep -x core3)) **${RESET}"
-        read -r -p "Do you want to cleanly shut it down first? (y/N): " RESTART_CONFIRM
-        if [[ "$RESTART_CONFIRM" =~ ^[Yy]$ ]]; then
-            stop_running_server
-        else
-            echo "Leaving existing server running. Exiting."
-            exit 123
-        fi
-    fi
-fi
-
-# Run build.sh if 'build' option was specified
+# Run build.sh while core3 shuts down cleanly in the background
 if [ "$DO_BUILD" = true ]; then
     SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE}")" && pwd)"
     if [ -x "${SCRIPT_DIR}/build.sh" ]; then
@@ -205,6 +344,11 @@ if [ "$DO_BUILD" = true ]; then
         echo -e "${RED}** Build failed! Aborting startup. **${RESET}"
         exit 1
     }
+fi
+
+# Now that build is complete (or skipped), verify shutdown finished and wait if still active
+if [ "$SHUTDOWN_INITIATED" = true ] || pgrep -x core3 > /dev/null; then
+    wait_for_server_shutdown
 fi
 
 cd "$HOME/workspace/Core3/MMOCoreORB/bin" || exit 1
@@ -276,14 +420,18 @@ fi
 
 (
     if [ -n "$MODE" ]; then
-        echo "Starting Core3 in [${MODE^^}] mode at $(date)"
-        echo "Binary info: $(file ./core3)"
+        echo -e "${LIGHT_GREY}==================================================================${RESET}"
+        echo -e "${LIGHT_GREY} Starting Core3 in [${MODE^^}] mode at $(date)${RESET}"
+        echo -e "${LIGHT_GREY} Binary info: $(file ./core3)${RESET}"
+        echo -e "${LIGHT_GREY}==================================================================${RESET}"
     else
-        echo "Running standalone database/log clean at $(date)"
+        echo -e "${LIGHT_GREY}==================================================================${RESET}"
+        echo -e "${LIGHT_GREY} Running standalone database/log clean at $(date)${RESET}"
+        echo -e "${LIGHT_GREY}==================================================================${RESET}"
     fi
-    set -x
 
     if [ "$DO_CLEAN" = true ]; then
+        set -x
         rm -f databases/*
         mysql swgemu -vvvvv -e "truncate characters; delete from accounts where username != 'admin';"
         mysql swgemu -vvvvv -e "alter table accounts alter admin_level set default 15;"
@@ -293,11 +441,23 @@ fi
         rm -fr navmeshes exports databases/navmesh.db
         mkdir -p navmeshes exports
         sleep 5
+        set +x
     fi
 
-    mysql swgemu -vvvvv -e "update galaxy set address = '${GALAXY_ADDRESS}'; select * from galaxy;"
-    if [ "$MODE" = "debug" ] || [ "$MODE" = "asan" ]; then
+    if [ "$DO_SET_GALAXY" = true ]; then
+        if [ -z "$CUSTOM_GALAXY_ADDRESS" ]; then
+            echo "Error: --set-galaxy was specified, but no address was provided and GALAXY_ADDRESS is empty."
+            exit 1
+        fi
+        set -x
+        mysql swgemu -vvvvv -e "update galaxy set address = '${CUSTOM_GALAXY_ADDRESS}'; select * from galaxy;"
+        set +x
+    fi
+
+    if [ "$DO_WIPE_ADMIN" = true ]; then
+        set -x
         mysql swgemu -vvvvv -e "update accounts set salt='', password=sha1('${ADMIN_PASS}') where username = 'admin';"
+        set +x
     fi
 ) 2>&1 | tee screenlog.0
 
@@ -311,21 +471,26 @@ fi
 
 case "$MODE" in
     debug )
-    unset ASAN_OPTIONS
-    echo "Launching Core3 [DEBUG] under gdb in screen session 'swgemu-server'..."
-    screen -dmS swgemu-server -L -- gdb --quiet --command=~/bin/gdb_settings "${PWD}/core3"
-    screen -D -RR swgemu-server
-    ;;
+        unset ASAN_OPTIONS
+        echo "Launching Core3 [DEBUG] under gdb in detached screen session 'swgemu-server'..."
+        screen -dmS swgemu-server -L -- gdb --quiet --command=~/bin/gdb_settings "${PWD}/core3"
+        ;;
     asan )
-    export ASAN_OPTIONS='atexit=1:stats=1:detect_stack_use_after_return=1'
-    echo "Launching Core3 [ASAN] under gdb in screen session 'swgemu-server'..."
-    screen -dmS swgemu-server -L -- gdb --quiet --command=~/bin/gdb_settings "${PWD}/core3"
-    screen -D -RR swgemu-server
-    ;;
+        export ASAN_OPTIONS='atexit=1:stats=1:detect_stack_use_after_return=1'
+        echo "Launching Core3 [ASAN] under gdb in detached screen session 'swgemu-server'..."
+        screen -dmS swgemu-server -L -- gdb --quiet --command=~/bin/gdb_settings "${PWD}/core3"
+        ;;
     release|relwithdebinfo )
-    unset ASAN_OPTIONS
-    echo "Launching Core3 [${MODE^^}] in detached screen session 'swgemu-server'..."
-    screen -dmS swgemu-server -L -- "${PWD}/core3"
-    echo "Server started in background. Attach anytime with: screen -r swgemu-server"
-    ;;
+        unset ASAN_OPTIONS
+        echo "Launching Core3 [${MODE^^}] in detached screen session 'swgemu-server'..."
+        screen -dmS swgemu-server -L -- "${PWD}/core3"
+        ;;
 esac
+
+if [ "$DO_ATTACH" = true ]; then
+    screen -D -RR swgemu-server
+else
+    echo "Server started in background. Attach anytime with: $0 -a (or screen -r swgemu-server)"
+fi
+
+echo
