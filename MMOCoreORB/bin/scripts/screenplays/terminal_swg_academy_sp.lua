@@ -1067,6 +1067,7 @@ function TerminalSWGAcademy:handleSuiSelection(pPlayer, pSui, eventIndex, ...)
         return 0
 end
 
+--[[
 function TerminalSWGAcademy:processPurchase(pPlayer, item)
 	if (pPlayer == nil or item == nil or item.skill == nil) then
 		return
@@ -1112,5 +1113,62 @@ function TerminalSWGAcademy:processPurchase(pPlayer, item)
 	end
 
 	player:sendSystemMessage("You have trained " .. item.name .. " for " .. cost .. " credits.")
+	player:playEffect("clienteffect/level_granted.cef", "")
+end
+]]
+
+function TerminalSWGAcademy:processPurchase(pPlayer, item)
+	if (pPlayer == nil or item == nil or item.skill == nil or item.skill == "") then
+		return
+	end
+
+	local player = CreatureObject(pPlayer)
+	local skillName = item.skill
+	local skillLabel = item.name or skillName
+
+	-- 1. Check if the player already knows the skill
+	if (player:hasSkill(skillName)) then
+		player:sendSystemMessage("You already possess the skill: " .. skillLabel .. ".")
+		return
+	end
+
+	-- 2. Check prerequisites and required XP before attempting to train
+	local skillManager = LuaSkillManager()
+	if (skillManager == nil or not skillManager:fulfillsSkillPrerequisitesAndXp(pPlayer, skillName)) then
+		player:sendSystemMessage("You do not meet the skill prerequisites or XP requirements for " .. skillLabel .. ".")
+		return
+	end
+
+	-- 3. Check credits before attempting to train
+	local cost = item.cost or 0
+	local cash = player:getCashCredits()
+	local bank = player:getBankCredits()
+
+	if ((cash + bank) < cost) then
+		player:sendSystemMessage("Insufficient funds. Training " .. skillLabel .. " requires " .. cost .. " credits.")
+		return
+	end
+
+	-- 4. Grant the skill via Core3 SkillManager
+	awardSkill(pPlayer, skillName)
+
+	-- 5. Verify the skill was actually granted before charging credits
+	if (not player:hasSkill(skillName)) then
+		player:sendSystemMessage("Unable to train " .. skillLabel .. " at this time.")
+		return
+	end
+
+	-- 6. Deduct credits (cash first, then bank)
+	if (cost > 0) then
+		if (cash >= cost) then
+			player:subtractCashCredits(cost)
+		else
+			local remainder = cost - cash
+			player:subtractCashCredits(cash)
+			player:subtractBankCredits(remainder)
+		end
+	end
+
+	player:sendSystemMessage("You have trained " .. skillLabel .. " for " .. cost .. " credits.")
 	player:playEffect("clienteffect/level_granted.cef", "")
 end
