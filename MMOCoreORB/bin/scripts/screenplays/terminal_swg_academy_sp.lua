@@ -964,26 +964,49 @@ function TerminalSWGAcademy:openSuiMenu(pPlayer, pTerminal, categoryIndex)
 	sui:sendTo(pPlayer)
 end
 
+local COLOR_GREEN  = "\\#00FF00"
+local COLOR_YELLOW = "\\#FFFF00"
+local COLOR_GREY   = "\\#888888"
+
+function TerminalSWGAcademy:canTrainSkill(pPlayer, entry)
+	if (pPlayer == nil or entry == nil or entry.skill == nil or entry.skill == "") then
+		return false
+	end
+
+	local skillManager = LuaSkillManager()
+	if (skillManager == nil) then
+		return false
+	end
+
+	-- Use fulfillsSkillPrerequisitesAndXp(pPlayer, entry.skill) if you also require XP for yellow
+	return skillManager:fulfillsSkillPrerequisites(pPlayer, entry.skill)
+end
+
 function TerminalSWGAcademy:formatItemLabel(pPlayer, entry)
 	if (entry == nil) then
-		return "Unknown"
+		return COLOR_GREY .. "Unknown"
 	end
 
 	local label = entry.name or "Unnamed Skill"
 	local cost = entry.cost or 0
+	local costText = (cost > 0) and (" (" .. tostring(cost) .. " cr)") or " (Free)"
 
 	if (pPlayer ~= nil and entry.skill ~= nil and entry.skill ~= "") then
-		local player = LuaCreatureObject(pPlayer)
-		if (player:hasSkill(entry.skill)) then
-			return label .. " [TRAINED]"
+		-- 1. Already trained -> Green
+		if (CreatureObject(pPlayer):hasSkill(entry.skill)) then
+			return COLOR_GREEN .. label .. " [TRAINED]"
 		end
+
+		-- 2. Prerequisites met -> Yellow
+		if (self:canTrainSkill(pPlayer, entry)) then
+			return COLOR_YELLOW .. label .. costText
+		end
+
+		-- 3. Missing prerequisites -> Grey
+		return COLOR_GREY .. label .. costText
 	end
 
-	if (cost > 0) then
-		return label .. " (" .. tostring(cost) .. " cr)"
-	end
-
-	return label .. " (Free)"
+	return COLOR_YELLOW .. label .. costText
 end
 
 function TerminalSWGAcademy:handleSuiSelection(pPlayer, pSui, eventIndex, ...)
