@@ -1,3 +1,54 @@
+# SWGEmu Core3-Solo
+
+This project is meant to provide a better solo or small group experience. It is based on the SWGEmu Core3 because of the diversity provided by the Pre-CU experience. Although this presents a problem when playing solo or in a lightly populated server. Since the game is designed around a player run economy and production lines there is a significant barrier getting started. At the same time this allows the player to experience a broader aspect of the game if they choose to do so. Instead of only focusing on combat you will also need to dedicate time to Artisan roles so you can produce the weapons and armor you can use as you level up.
+
+To accomplish this there are several things I want to include to give the player a choice. An NPC economy to provide basic items and maybe the occasional rare find on the bazaar. The Bazaar will also allow NPCs to purchase goods listed by players using some logic on item quality, condition and asking price. If the player chooses to go the Artisan route the extractors have had their BERs increased and factories have had their production time sped up. These should all be configurable in the future through config-local.lua so the game can be balanced closer to the traditional SWG experience if desired which effectively sets a difficulty level for crafting.
+
+Likewise solo combat is a serious problem for a solo player. Therefore the game will have scaled damage logic to reduce the damage output by creatures or humanoids separately, since humanoids tends to hit much harder. Then this damage scales up as your group size increases up to a limit. Again this will be configurable to allow controlling the difficulty.
+
+In the past you would have to either locate a trainer ina city or find a player who could train you. Since there is noone to train you I opted for what I have called the SWG Academy, which I have already implemeted. This is either a terminal or a datapad you keep in your inventory that when interacted with provides a list of training color coded according to whether you can learn it or not. You have to pay to receive the training but with the datapad you don't have to travel back to a city to locate a trainer. These items are not currently spawned in the world by default and are only obtainable by `/object createitem` or by using a custom admin terminal I created.
+
+Talking of terminals, the Admin terminal is an extremely simplified character builder that only provides access to spawning some of the custom items I have created such as the SWG Academy terminal and datapad. There is already a buff/wound terminal in the game but it has been modified to have a price to use it so it can be placed in hospitals and give you a way to get buffs without a full fledged doctor. Other terminals I have been working on I have generally been referring to as 3D printers. There is a pharmceutical terminal to allow you to purchase stimpacks and other related medical devices, as well as a Furniture terminal so you can decorate your house without having to grind through the approprate professions unless you choose to do so. I may make this an option to include the furniture 3D printers in the world and possibly an NPC you can interact with and provide the resources to for him to create a 3D printer for you to place in your own structures.
+
+Some other things I have modified so far but may still be working on or are still considering:
+  * Increased experience gain
+  * Increased starting cash
+  * Increased starting stats (still considering this long term)
+  * Stat caps override
+  * Maximum skill points increase
+  * Increased backpack size
+  * Increased inventory size
+  * Disabled automatic structure waypoints
+    * Currently all, but may switch to disabled for extractors only
+  * Increase number of resource spawns
+    * Increases chances of spawning specific resources per planet that recipes need
+  * Remove No build Zones
+    * Currently only Naboo
+    * May simply reduce radius around cities
+  * Remove 6 digit destroy confirm if redeed ok
+    * If structure can redeed, code set to 0 which allows a simple enter to confirm
+    * If structure will get destroyed, still use a 6 digit code
+  * Cooldown on Creature auto-aggro after you are incapacitated
+  * Interplanetary Survey Droid Upgrade
+    * Adds resource stats to email so you can focus on what you need rather than trial and error sampling
+    * Adds time remaining on spawn to email
+  * Add a re-up for power/maintenance on extractors
+    * A list of days to choose from such as 1, 2, 5, 10
+    * Selecting an option adds the necessary power and credits to run the structure for that long
+    * May also set up maintenance to automatically use bank account
+  * Add a resource bazaar
+    * Create an ever increasing supply of currently spawned resources to purchase
+    * Previous spawns available for purchase for limited time/amount
+    * Premium prices for despawned resources
+
+
+The original README from SWGEmu Core3 is provided below, the installation process should remain the same except it should pull from this repository instead.
+NOTE: I have only used this inside docker on Linux. I have used it successfully on both Arch and Kubuntu 24.04.
+
+As a last thing I want to say that if you really want to experience SWG as it was intended you should play on one of the public servers. There are multiple Pre-CU servers as well as Post-CU/NGE servers to choose from and playing on one of those servers really helps keep the game alive. I created this solo project as a hobby and to play with my kids and have the freedom to give them things to help them out.
+
+---
+
 # SWGEmu Core3: Recreating the Classic Star Wars Galaxies Experience
 
 ## What is SWGEmu?
