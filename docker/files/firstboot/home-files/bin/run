@@ -368,6 +368,9 @@ if [ "$DO_BUILD" = true ]; then
     echo -e "${GREEN}Running ${BUILD_SCRIPT} ${MODE}...${RESET}"
     "$BUILD_SCRIPT" "$MODE" || {
         echo -e "${RED}** Build failed! Aborting startup. **${RESET}"
+        if [ "$SHUTDOWN_INITIATED" = true ] || [ -n "$(get_core3_pid)" ]; then
+            wait_for_server_shutdown
+        fi
         exit 1
     }
 fi
