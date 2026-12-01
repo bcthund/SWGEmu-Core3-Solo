@@ -1,0 +1,36 @@
+
+# [type](<scope>): <subject> (Max 50 chars, imperative mood, no period)
+
+# Explain WHY this change is being made and WHAT it does (Wrap at 72 chars)
+# - 
+# - 
+
+# Provide links or keys to any relevant tickets, articles, or trailers
+# Fixes #123
+# Co-authored-by: Name <email@example.com>
+# BREAKING CHANGE: <description>
+
+
+# --------------------------
+# COMMIT TYPES
+# --------------------------
+# feat:     A new feature
+# fix:      A bug fix
+# docs:     Documentation only changes
+# style:    Formatting, missing semi colons, etc (no code change)
+# ref:      Code change that neither fixes a bug nor adds a feature
+# test:     Adding or updating tests
+# chore:    Build process, dependencies, or auxiliary tool changes
+
+# --------------------------
+# Generic Formatting options
+# --------------------------
+# - Bullet list
+# 'Incline Code'
+# 1. Numbered List
+# > Block Quote
+# ```Fenced Code Blocks```
+
+# github Specific
+# #123          Issue Number, automatically closes
+# a1b2c3d         Commit SHA, automatically links
