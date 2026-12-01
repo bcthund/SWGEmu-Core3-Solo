@@ -8,6 +8,7 @@
         "${workspaceFolder}/MMOCoreORB/bin/scripts"
     ],
     "Lua.diagnostics.libraryFiles": "Disable",
+    "Lua.diagnostics.workspaceDelay": -1,
     "Lua.diagnostics.disable": [
         "undefined-global",
         "lowercase-global",
