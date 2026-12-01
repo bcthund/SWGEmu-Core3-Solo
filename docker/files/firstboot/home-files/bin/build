@@ -44,7 +44,7 @@ if [ -z "$BUILD_TYPE" ]; then
         exit 1
 fi
 
-clear
+#clear
 set -x
 
 while [ ! -d .git -a ! -f .git -a "$PWD" != "$HOME" -a "$PWD" != "/" ]; do

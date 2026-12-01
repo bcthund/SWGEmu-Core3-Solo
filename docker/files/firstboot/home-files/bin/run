@@ -22,6 +22,7 @@ CUSTOM_GALAXY_ADDRESS=""
 DO_WIPE_ADMIN=false
 NO_GDB=false
 
+clear
 echo
 
 print_usage() {
