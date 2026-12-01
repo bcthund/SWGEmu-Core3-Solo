@@ -31,6 +31,7 @@
 #include "server/zone/managers/frs/FrsManager.h"
 #include "server/zone/objects/intangible/PetControlDevice.h"
 #include "server/zone/objects/installation/TurretObject.h"
+#include "server/zone/objects/tangible/tasks/DelayedUpdatePostureTask.h"
 
 #define COMBAT_SPAM_RANGE 85 // Range at which players will see Combat Log Info
 
@@ -488,8 +489,9 @@ int CombatManager::creoTargetCombatAction(CreatureObject* attacker, WeaponObject
 			damage = applyDamage(attacker, weapon, defender, targetHitList, damage, damageMultiplier, poolsToDamage, hitLocation, data);
 
 			if (defender->isDead() || defender->isIncapacitated()) {
-				// This broadcasts the dead or incapacitated postures immediately
-				defender->updatePostures(true);
+				// Delay broadcasting dead/incapacitated posture so CombatAction animation fires first
+				Reference<Task*> postureTask = new DelayedUpdatePostureTask(defender);
+				postureTask->schedule(300);
 			} else {
 				applyDots(attacker, defender, data, damage, unmitDamage, poolsToDamage);
 

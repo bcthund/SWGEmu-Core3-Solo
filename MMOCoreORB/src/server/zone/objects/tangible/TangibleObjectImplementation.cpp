@@ -23,6 +23,7 @@
 #include "server/zone/objects/tangible/threat/ThreatMap.h"
 #include "server/zone/Zone.h"
 #include "tasks/ClearDefenderListsTask.h"
+#include "tasks/DelayedClearCombatStateTask.h"
 #include "server/zone/objects/manufactureschematic/craftingvalues/CraftingValues.h"
 #include "templates/tangible/tool/RepairToolTemplate.h"
 #include "server/zone/objects/tangible/tool/repair/RepairTool.h"
@@ -811,8 +812,14 @@ void TangibleObjectImplementation::removeDefender(SceneObject* defender) {
 		}
 	}
 
+	// Delay clearing combat state for player creatures to allow for a brief "en garde" period before combat state is cleared
 	if (defenderList.size() == 0) {
-		clearCombatState(false);
+		if (isPlayerCreature()) {
+			Reference<Task*> task = new DelayedClearCombatStateTask(asTangibleObject());
+			task->schedule(1500);
+		} else {
+			clearCombatState(false);
+		}
 	}
 
 	debug("finished removing defender");
