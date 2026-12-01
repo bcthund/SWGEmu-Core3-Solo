@@ -36,6 +36,7 @@ if $RUN_CLEAN; then
 fi
 
 docker run -it \
+    --init \
     --name ${GALAXY_NAME} \
     --hostname ${GALAXY_NAME} \
     --cap-add=SYS_PTRACE \

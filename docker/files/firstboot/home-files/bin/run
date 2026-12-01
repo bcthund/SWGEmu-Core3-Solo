@@ -20,6 +20,7 @@ SHUTDOWN_TIMEOUT=0
 DO_SET_GALAXY=false
 CUSTOM_GALAXY_ADDRESS=""
 DO_WIPE_ADMIN=false
+NO_GDB=false
 
 echo
 
@@ -32,6 +33,7 @@ print_usage() {
     echo ""
     echo "Options:"
     echo "  -a, --attach                Attach to the 'swgemu-server' screen console after starting (or standalone)"
+    echo "      --no-gdb                Run without CLI gdb wrapper (allows VS Code debugger to attach)"
     echo "  -n, --shutdown-nowait       Abort immediately if core3 is already running"
     echo "  -w, --shutdown-wait <sec>   Wait <sec> seconds after build/signal before force-killing"
     echo "      --set-galaxy [addr]     Update galaxy address in DB (defaults to \${GALAXY_ADDRESS} if omitted)"
@@ -96,6 +98,9 @@ while [ $# -gt 0 ]; do
         --wipe-admin )
             DO_WIPE_ADMIN=true
             ;;
+         --no-gdb )
+            NO_GDB=true
+            ;;
         -h|--help )
             print_usage
             exit 0
@@ -108,6 +113,9 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+
+# Remove any dead screen sessions to avoid clutter
+screen -wipe >/dev/null 2>&1
 
 # Allow standalone '-a' / '--attach' to connect to an active session
 if [ "$DO_ATTACH" = true ] && [ -z "$MODE" ] && [ "$DO_CLEAN" = false ] && [ "$DO_BUILD" = false ] && [ "$DO_STOP" = false ] && [ "$DO_STATUS" = false ] && [ "$DO_SET_GALAXY" = false ] && [ "$DO_WIPE_ADMIN" = false ]; then
@@ -126,14 +134,14 @@ if [ -z "$MODE" ] && [ "$DO_CLEAN" = false ] && [ "$DO_STOP" = false ] && [ "$DO
     exit 1
 fi
 
-if [ "$DO_STATUS" = true ] && { [ -n "$MODE" ] || [ "$DO_BUILD" = true ] || [ "$DO_STOP" = true ] || [ "$DO_CLEAN" = true ] || [ "$DO_ATTACH" = true ] || [ "$DO_SET_GALAXY" = true ] || [ "$DO_WIPE_ADMIN" = true ]; }; then
+if [ "$DO_STATUS" = true ] && { [ -n "$MODE" ] || [ "$DO_BUILD" = true ] || [ "$DO_STOP" = true ] || [ "$DO_CLEAN" = true ] || [ "$DO_ATTACH" = true ] || [ "$DO_SET_GALAXY" = true ] || [ "$DO_WIPE_ADMIN" = true ] || [ "$NO_GDB" = true ]; }; then
     echo "Error: 'status' cannot be combined with other options."
     print_usage
     exit 1
 fi
 
-if [ "$DO_STOP" = true ] && { [ -n "$MODE" ] || [ "$DO_BUILD" = true ] || [ "$DO_ATTACH" = true ]; }; then
-    echo "Error: 'stop' cannot be combined with a start mode, 'build', or '--attach'."
+if [ "$DO_STOP" = true ] && { [ -n "$MODE" ] || [ "$DO_BUILD" = true ] || [ "$DO_ATTACH" = true ] || [ "$NO_GDB" = true ]; }; then
+    echo "Error: 'stop' cannot be combined with a start mode, 'build', '--attach', or '--no-gdb'."
     print_usage
     exit 1
 fi
@@ -149,6 +157,20 @@ if [ "$DO_ATTACH" = true ] && [ -z "$MODE" ]; then
     print_usage
     exit 1
 fi
+
+# Returns the PID of a genuinely running core3 process (ignoring <defunct> zombies)
+get_core3_pid() {
+    local PID
+    for PID in $(pgrep -x core3); do
+        local STAT
+        STAT=$(ps -o stat= -p "$PID" 2>/dev/null | xargs)
+        if [ -n "$STAT" ] && [[ "$STAT" != Z* ]]; then
+            echo "$PID"
+            return 0
+        fi
+    done
+    return 1
+}
 
 # Helper function to detect the compiled binary's build type
 detect_binary_mode() {
@@ -183,14 +205,18 @@ detect_binary_mode() {
 
 # Handle 'status' command
 if [ "$DO_STATUS" = true ]; then
-    PID=$(pgrep -x core3)
+    PID=$(get_core3_pid)
     DETECTED_MODE=$(detect_binary_mode)
 
     echo -e "${CYAN}==================== SWGEmu Core3 Status ====================${RESET}"
     if [ -n "$PID" ]; then
         UPTIME=$(ps -p "$PID" -o etime= | xargs)
         MEM_RSS=$(ps -p "$PID" -o rss= | awk '{printf "%.2f GB", $1/1024/1024}')
-        echo -e " Server State  : ${GREEN}RUNNING${RESET} (PID: ${PID})"
+        if [ -f "$HOME/workspace/Core3/MMOCoreORB/bin/screenlog.0" ] && grep -q "READY" "$HOME/workspace/Core3/MMOCoreORB/bin/screenlog.0"; then
+            echo -e " Server State  : ${GREEN}RUNNING (READY)${RESET} (PID: ${PID})"
+        else
+            echo -e " Server State  : ${YELLOW}STARTING UP (Waiting for READY)${RESET} (PID: ${PID})"
+        fi
         echo -e " Uptime        : ${UPTIME}"
         echo -e " Memory (RSS)  : ${MEM_RSS}"
     else
@@ -211,7 +237,7 @@ fi
 # Step 1: Send non-blocking clean shutdown signal to a running core3 instance
 initiate_server_shutdown() {
     local PID
-    PID=$(pgrep -x core3)
+    PID=$(get_core3_pid)
     if [ -z "$PID" ]; then
         return 0
     fi
@@ -258,7 +284,7 @@ initiate_server_shutdown() {
 # Step 2: Wait for core3 to finish exiting according to SHUTDOWN_MODE
 wait_for_server_shutdown() {
     local PID
-    PID=$(pgrep -x core3)
+    PID=$(get_core3_pid)
 
     if [ -z "$PID" ]; then
         if screen -list | grep -q "swgemu-server"; then
@@ -277,7 +303,7 @@ wait_for_server_shutdown() {
     fi
 
     local WAIT=0
-    while pgrep -x core3 > /dev/null; do
+    while [ -n "$(get_core3_pid)" ]; do
         if [ "$SHUTDOWN_MODE" = "timed" ] && [ "$WAIT" -ge "$SHUTDOWN_TIMEOUT" ]; then
             echo -e "${RED}core3 did not exit after ${SHUTDOWN_TIMEOUT}s. Force-killing process...${RESET}"
             kill -9 "$PID" 2>/dev/null
@@ -307,7 +333,7 @@ wait_for_server_shutdown() {
 
 # Initiate shutdown immediately if core3 is running (runs in parallel with build if 'build' was specified)
 SHUTDOWN_INITIATED=false
-if pgrep -x core3 > /dev/null; then
+if [ -n "$(get_core3_pid)" ]; then
     initiate_server_shutdown
     SHUTDOWN_INITIATED=true
 fi
@@ -347,7 +373,7 @@ if [ "$DO_BUILD" = true ]; then
 fi
 
 # Now that build is complete (or skipped), verify shutdown finished and wait if still active
-if [ "$SHUTDOWN_INITIATED" = true ] || pgrep -x core3 > /dev/null; then
+if [ "$SHUTDOWN_INITIATED" = true ] || [ -n "$(get_core3_pid)" ]; then
     wait_for_server_shutdown
 fi
 
@@ -472,13 +498,23 @@ fi
 case "$MODE" in
     debug )
         unset ASAN_OPTIONS
-        echo "Launching Core3 [DEBUG] under gdb in detached screen session 'swgemu-server'..."
-        screen -dmS swgemu-server -L -- gdb --quiet --command=~/bin/gdb_settings "${PWD}/core3"
+        if [ "$NO_GDB" = true ]; then
+            echo "Launching Core3 [DEBUG] (no-gdb) in detached screen session 'swgemu-server'..."
+            screen -dmS swgemu-server -L -- "${PWD}/core3"
+        else
+            echo "Launching Core3 [DEBUG] under gdb in detached screen session 'swgemu-server'..."
+            screen -dmS swgemu-server -L -- gdb --quiet --command=~/bin/gdb_settings "${PWD}/core3"
+        fi
         ;;
     asan )
         export ASAN_OPTIONS='atexit=1:stats=1:detect_stack_use_after_return=1'
-        echo "Launching Core3 [ASAN] under gdb in detached screen session 'swgemu-server'..."
-        screen -dmS swgemu-server -L -- gdb --quiet --command=~/bin/gdb_settings "${PWD}/core3"
+        if [ "$NO_GDB" = true ]; then
+            echo "Launching Core3 [ASAN] (no-gdb) in detached screen session 'swgemu-server'..."
+            screen -dmS swgemu-server -L -- "${PWD}/core3"
+        else
+            echo "Launching Core3 [ASAN] under gdb in detached screen session 'swgemu-server'..."
+            screen -dmS swgemu-server -L -- gdb --quiet --command=~/bin/gdb_settings "${PWD}/core3"
+        fi
         ;;
     release|relwithdebinfo )
         unset ASAN_OPTIONS

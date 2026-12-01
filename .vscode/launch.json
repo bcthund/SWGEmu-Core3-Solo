@@ -1,0 +1,31 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Attach to Core3 (GDB)",
+            "type": "cppdbg",
+            "request": "attach",
+            "program": "${workspaceFolder}/MMOCoreORB/bin/core3",
+            "processId": "${command:pickProcess}",
+            "MIMode": "gdb",
+            "miDebuggerPath": "/usr/bin/gdb",
+            "setupCommands": [
+                {
+                    "description": "Enable pretty-printing for gdb",
+                    "text": "-enable-pretty-printing",
+                    "ignoreFailures": true
+                },
+                {
+                    "description": "Load SWGEmu engine3 pretty-printers",
+                    "text": "source ${workspaceFolder}/.vscode/swgemu_printers.py",
+                    "ignoreFailures": true
+                },
+                {
+                    "description": "Ignore SIGUSR1 (Core3 internal thread signal)",
+                    "text": "handle SIGUSR1 nostop noprint pass",
+                    "ignoreFailures": true
+                }
+            ]
+        }
+    ]
+}
