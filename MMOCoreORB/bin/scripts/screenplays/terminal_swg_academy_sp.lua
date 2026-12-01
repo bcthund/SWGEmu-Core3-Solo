@@ -858,11 +858,17 @@ function TerminalSWGAcademyMenu:fillObjectMenuResponse(pSceneObject, pMenuRespon
 	end
 end
 
+local ACADEMY_TEMPLATES = {
+	["object/tangible/terminal/terminal_swg_academy.iff"] = "SWG Academy terminal",
+	["object/tangible/terminal/terminal_swg_academy_datapad.iff"] = "SWG Academy datapad"
+}
+local DEFAULT_ACADEMY_TEMPLATE = "object/tangible/terminal/terminal_swg_academy.iff"
+
 function TerminalSWGAcademyMenu:handleObjectMenuSelect(pSceneObject, pPlayer, selectedID)
 	if (pSceneObject == nil or pPlayer == nil) then
 		return 0
 	end
-	
+
 	if (selectedID == PICK_UP_RADIAL_ID) then
 		if (not canPickUpFromWorldOrStructure(pSceneObject)) then
 			return 0
@@ -879,6 +885,12 @@ function TerminalSWGAcademyMenu:handleObjectMenuSelect(pSceneObject, pPlayer, se
 		local invObj = SceneObject(pInventory)
 		local termObj = SceneObject(pSceneObject)
 
+		local templatePath = (termObj.getTemplateObjectPath ~= nil) and termObj:getTemplateObjectPath() or nil
+		if (templatePath == nil or ACADEMY_TEMPLATES[templatePath] == nil) then
+			templatePath = DEFAULT_ACADEMY_TEMPLATE
+		end
+		local itemLabel = ACADEMY_TEMPLATES[templatePath] or "SWG Academy item"
+
 		-- 1. Try moving the actual object into the player's inventory
 		local moved = false
 		if (invObj.transferObject ~= nil) then
@@ -887,32 +899,65 @@ function TerminalSWGAcademyMenu:handleObjectMenuSelect(pSceneObject, pPlayer, se
 
 		-- Verify it actually entered the inventory
 		if (moved and termObj:getParent() == pInventory) then
-			playerObj:sendSystemMessage("You pick up the SWG Academy terminal.")
+			playerObj:sendSystemMessage("You pick up the " .. itemLabel .. ".")
 			return 0
 		end
 
-		-- 2. Fallback: Spawn a fresh inventory item and destroy the world terminal
-		local pNewItem = giveItem(pInventory, "object/tangible/terminal/terminal_swg_academy.iff", -1)
+		-- 2. Fallback: Spawn the matching inventory item and destroy the world object
+		local pNewItem = giveItem(pInventory, templatePath, -1)
 		if (pNewItem ~= nil) then
 			termObj:destroyObjectFromWorld()
 			if (termObj.destroyObjectFromDatabase ~= nil) then
 				termObj:destroyObjectFromDatabase()
 			end
-			playerObj:sendSystemMessage("You pick up the SWG Academy terminal.")
+			playerObj:sendSystemMessage("You pick up the " .. itemLabel .. ".")
 		else
-			playerObj:sendSystemMessage("Unable to pick up this terminal.")
+			playerObj:sendSystemMessage("Unable to pick up this " .. itemLabel .. ".")
 		end
 
 		return 0
 	end
-	
 
-	if (selectedID == 20 and pPlayer ~= nil) then
-		-- Reset player's current category state to 0 (Root Menu)
+	if (selectedID == 20) then
 		writeScreenPlayData(pPlayer, "TerminalSWGAcademy", "category", 0)
 		TerminalSWGAcademy:openSuiMenu(pPlayer, pSceneObject, 0)
 	end
+
 	return 0
+end
+
+local COLOR_GREEN  = "\\#00FF00"
+local COLOR_YELLOW = "\\#FFFF00"
+local COLOR_RED    = "\\#FF0000"
+local COLOR_GREY   = "\\#888888"
+
+function TerminalSWGAcademy:hasTrainableSkill(pPlayer, items, skillManager)
+	if (pPlayer == nil or items == nil or #items == 0) then
+		return false
+	end
+
+	local playerObj = CreatureObject(pPlayer)
+	local mgr = skillManager or LuaSkillManager()
+
+	for i = 1, #items do
+		local item = items[i]
+		if (item ~= nil and item.skill ~= nil and item.skill ~= "") then
+			if (not playerObj:hasSkill(item.skill)) then
+				local canTrain = false
+				if (mgr ~= nil) then
+					canTrain = mgr:fulfillsSkillPrerequisites(pPlayer, item.skill)
+				else
+					canTrain = self:canTrainSkill(pPlayer, item)
+				end
+
+				if (canTrain) then
+					return true
+				end
+			end
+		end
+	end
+
+	return false
 end
 
 function TerminalSWGAcademy:openSuiMenu(pPlayer, pTerminal, categoryIndex)
@@ -937,11 +982,18 @@ function TerminalSWGAcademy:openSuiMenu(pPlayer, pTerminal, categoryIndex)
 	if (categoryIndex == 0) then
 		-- Root Menu
 		sui:setPrompt("Select a profession category or skill to train:")
+		local skillManager = LuaSkillManager()
+
 		for i = 1, #self.menuData do
 			local entry = self.menuData[i]
 
 			if (entry.items ~= nil) then
-				sui:add(entry.name, "")
+				local categoryName = entry.name or "Unnamed Category"
+				if (self:hasTrainableSkill(pPlayer, entry.items, skillManager)) then
+					sui:add(COLOR_YELLOW .. categoryName, "")
+				else
+					sui:add(COLOR_GREY .. categoryName, "")
+				end
 			else
 				sui:add(self:formatItemLabel(pPlayer, entry), "")
 			end
@@ -964,25 +1016,33 @@ function TerminalSWGAcademy:openSuiMenu(pPlayer, pTerminal, categoryIndex)
 	sui:sendTo(pPlayer)
 end
 
-local COLOR_GREEN  = "\\#00FF00"
-local COLOR_YELLOW = "\\#FFFF00"
-local COLOR_GREY   = "\\#888888"
-
-function TerminalSWGAcademy:canTrainSkill(pPlayer, entry)
+function TerminalSWGAcademy:canTrainSkill(pPlayer, entry, skillManager)
 	if (pPlayer == nil or entry == nil or entry.skill == nil or entry.skill == "") then
 		return false
 	end
 
-	local skillManager = LuaSkillManager()
-	if (skillManager == nil) then
+	local mgr = skillManager or LuaSkillManager()
+	if (mgr == nil) then
 		return false
 	end
 
-	-- Use fulfillsSkillPrerequisitesAndXp(pPlayer, entry.skill) if you also require XP for yellow
-	return skillManager:fulfillsSkillPrerequisites(pPlayer, entry.skill)
+	return mgr:fulfillsSkillPrerequisitesAndXp(pPlayer, entry.skill)
 end
 
-function TerminalSWGAcademy:formatItemLabel(pPlayer, entry)
+function TerminalSWGAcademy:meetsSkillPrerequisites(pPlayer, entry, skillManager)
+	if (pPlayer == nil or entry == nil or entry.skill == nil or entry.skill == "") then
+		return false
+	end
+
+	local mgr = skillManager or LuaSkillManager()
+	if (mgr == nil) then
+		return false
+	end
+
+	return mgr:fulfillsSkillPrerequisites(pPlayer, entry.skill)
+end
+
+function TerminalSWGAcademy:formatItemLabel(pPlayer, entry, skillManager)
 	if (entry == nil) then
 		return COLOR_GREY .. "Unknown"
 	end
@@ -992,17 +1052,24 @@ function TerminalSWGAcademy:formatItemLabel(pPlayer, entry)
 	local costText = (cost > 0) and (" (" .. tostring(cost) .. " cr)") or " (Free)"
 
 	if (pPlayer ~= nil and entry.skill ~= nil and entry.skill ~= "") then
+		local mgr = skillManager or LuaSkillManager()
+
 		-- 1. Already trained -> Green
 		if (CreatureObject(pPlayer):hasSkill(entry.skill)) then
 			return COLOR_GREEN .. label .. " [TRAINED]"
 		end
 
-		-- 2. Prerequisites met -> Yellow
-		if (self:canTrainSkill(pPlayer, entry)) then
+		-- 2. Prerequisites and XP met -> Yellow
+		if (self:canTrainSkill(pPlayer, entry, mgr)) then
 			return COLOR_YELLOW .. label .. costText
 		end
 
-		-- 3. Missing prerequisites -> Grey
+		-- 3. Prerequisites met, but missing XP -> Red
+		if (self:meetsSkillPrerequisites(pPlayer, entry, mgr)) then
+			return COLOR_RED .. label .. costText
+		end
+
+		-- 4. Missing prerequisites -> Grey
 		return COLOR_GREY .. label .. costText
 	end
 

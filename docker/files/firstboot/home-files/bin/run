@@ -351,17 +351,17 @@ if [ "$DO_STOP" = true ]; then
     fi
 fi
 
-# Run build.sh while core3 shuts down cleanly in the background
+# Run build while core3 shuts down cleanly in the background
 if [ "$DO_BUILD" = true ]; then
     SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE}")" && pwd)"
-    if [ -x "${SCRIPT_DIR}/build.sh" ]; then
-        BUILD_SCRIPT="${SCRIPT_DIR}/build.sh"
-    elif [ -x "$HOME/bin/build.sh" ]; then
-        BUILD_SCRIPT="$HOME/bin/build.sh"
-    elif [ -x "$HOME/workspace/Core3/build.sh" ]; then
-        BUILD_SCRIPT="$HOME/workspace/Core3/build.sh"
+    if command -v build >/dev/null 2>&1; then
+        BUILD_SCRIPT="$(command -v build)"
+    elif [ -x "${SCRIPT_DIR}/build" ]; then
+        BUILD_SCRIPT="${SCRIPT_DIR}/build"
+    elif [ -x "$HOME/bin/build" ]; then
+        BUILD_SCRIPT="$HOME/bin/build"
     else
-        echo -e "${RED}** Error: Could not locate executable build.sh **${RESET}"
+        echo -e "${RED}** Error: Could not locate executable 'build' script **${RESET}"
         exit 1
     fi
 
@@ -380,7 +380,7 @@ fi
 cd "$HOME/workspace/Core3/MMOCoreORB/bin" || exit 1
 
 if [ -n "$MODE" ] && [ ! -f "./core3" ]; then
-    echo "** Error: core3 binary not found in $(pwd). Run build.sh first. **"
+    echo "** Error: core3 binary not found in $(pwd). Run build first. **"
     exit 1
 fi
 
@@ -402,7 +402,7 @@ if [ -n "$MODE" ]; then
         echo -e "${RED} WARNING: BINARY BUILD MISMATCH DETECTED!${RESET}"
         echo -e "${RED} Requested run mode : ${MODE^^}${RESET}"
         echo -e "${RED} Detected binary    : ${DETECTED_MODE^^}${RESET}"
-        echo -e "${RED} Run './build.sh ${MODE}' (or '$0 ${MODE} build') first.${RESET}"
+        echo -e "${RED} Run './build ${MODE}' (or '$0 ${MODE} build') first.${RESET}"
         echo -e "${RED}==================================================================${RESET}"
         read -r -p "Are you sure you want to continue anyway? (y/N): " MISMATCH_CONFIRM
         if [[ ! "$MISMATCH_CONFIRM" =~ ^[Yy]$ ]]; then
