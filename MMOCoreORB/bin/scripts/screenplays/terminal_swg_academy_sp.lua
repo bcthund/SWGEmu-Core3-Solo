@@ -931,6 +931,32 @@ local COLOR_YELLOW = "\\#FFFF00"
 local COLOR_RED    = "\\#FF0000"
 local COLOR_GREY   = "\\#888888"
 
+function TerminalSWGAcademy:canTrainSkill(pPlayer, entry, skillManager)
+	if (pPlayer == nil or entry == nil or entry.skill == nil or entry.skill == "") then
+		return false
+	end
+
+	local mgr = skillManager or LuaSkillManager()
+	if (mgr == nil) then
+		return false
+	end
+
+	return mgr:fulfillsSkillPrerequisitesAndXp(pPlayer, entry.skill)
+end
+
+function TerminalSWGAcademy:meetsSkillPrerequisites(pPlayer, entry, skillManager)
+	if (pPlayer == nil or entry == nil or entry.skill == nil or entry.skill == "") then
+		return false
+	end
+
+	local mgr = skillManager or LuaSkillManager()
+	if (mgr == nil) then
+		return false
+	end
+
+	return mgr:fulfillsSkillPrerequisites(pPlayer, entry.skill)
+end
+
 function TerminalSWGAcademy:hasTrainableSkill(pPlayer, items, skillManager)
 	if (pPlayer == nil or items == nil or #items == 0) then
 		return false
@@ -953,6 +979,26 @@ function TerminalSWGAcademy:hasTrainableSkill(pPlayer, items, skillManager)
 				if (canTrain) then
 					return true
 				end
+			end
+		end
+	end
+
+	return false
+end
+
+function TerminalSWGAcademy:hasReadySkill(pPlayer, items, skillManager)
+	if (pPlayer == nil or items == nil or #items == 0) then
+		return false
+	end
+
+	local playerObj = CreatureObject(pPlayer)
+	local mgr = skillManager or LuaSkillManager()
+
+	for i = 1, #items do
+		local item = items[i]
+		if (item ~= nil and item.skill ~= nil and item.skill ~= "") then
+			if (not playerObj:hasSkill(item.skill) and self:canTrainSkill(pPlayer, item, mgr)) then
+				return true
 			end
 		end
 	end
@@ -988,15 +1034,19 @@ function TerminalSWGAcademy:openSuiMenu(pPlayer, pTerminal, categoryIndex)
 			local entry = self.menuData[i]
 
 			if (entry.items ~= nil) then
-				local categoryName = entry.name or "Unnamed Category"
-				if (self:hasTrainableSkill(pPlayer, entry.items, skillManager)) then
-					sui:add(COLOR_YELLOW .. categoryName, "")
-				else
-					sui:add(COLOR_GREY .. categoryName, "")
-				end
-			else
-				sui:add(self:formatItemLabel(pPlayer, entry), "")
-			end
+                local categoryName = entry.name or "Unnamed Category"
+                local color = COLOR_GREY
+
+                if (self:hasReadySkill(pPlayer, entry.items, skillManager)) then
+                    color = COLOR_GREEN
+                elseif (self:hasTrainableSkill(pPlayer, entry.items, skillManager)) then
+                    color = COLOR_YELLOW
+                end
+
+                sui:add(color .. categoryName, "")
+            else
+                sui:add(self:formatItemLabel(pPlayer, entry, skillManager), "")
+            end
 		end
 	else
 		-- Inside a Sub-Category
@@ -1014,32 +1064,6 @@ function TerminalSWGAcademy:openSuiMenu(pPlayer, pTerminal, categoryIndex)
 	end
 
 	sui:sendTo(pPlayer)
-end
-
-function TerminalSWGAcademy:canTrainSkill(pPlayer, entry, skillManager)
-	if (pPlayer == nil or entry == nil or entry.skill == nil or entry.skill == "") then
-		return false
-	end
-
-	local mgr = skillManager or LuaSkillManager()
-	if (mgr == nil) then
-		return false
-	end
-
-	return mgr:fulfillsSkillPrerequisitesAndXp(pPlayer, entry.skill)
-end
-
-function TerminalSWGAcademy:meetsSkillPrerequisites(pPlayer, entry, skillManager)
-	if (pPlayer == nil or entry == nil or entry.skill == nil or entry.skill == "") then
-		return false
-	end
-
-	local mgr = skillManager or LuaSkillManager()
-	if (mgr == nil) then
-		return false
-	end
-
-	return mgr:fulfillsSkillPrerequisites(pPlayer, entry.skill)
 end
 
 function TerminalSWGAcademy:formatItemLabel(pPlayer, entry, skillManager)

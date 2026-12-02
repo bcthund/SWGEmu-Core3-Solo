@@ -1,0 +1,6 @@
+# Core3 (SWGEmu) Project Guidelines
+- This is the SWGEmu Core3 C++20/C++17 game server and Lua scripting repository (`MMOCoreORB`).
+- Object interfaces are defined in `.idl` files and compiled into C++ headers; check `.idl` definitions before modifying class methods.
+- Use `ManagedReference<T>` / `Reference<T>` for distributed engine objects and acquire `Locker` locks properly before modifying state.
+- Lua screenplays and object templates live under `MMOCoreORB/bin/scripts/`.
+- Before suggesting changes, inspect both the `.h` and `.cpp` files for existing conventions.

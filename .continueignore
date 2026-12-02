@@ -1,0 +1,23 @@
+# Compiled binaries, build artifacts, and object files
+build/
+bin/
+lib/
+*.o
+*.a
+*.so
+*.dll
+*.exe
+
+# CMake & IDE caches
+CMakeFiles/
+CMakeCache.txt
+.vscode/
+.cache/
+
+# Databases, logs, and large data dumps
+*.sql
+*.db
+*.sqlite
+*.log
+*.tre
+*.iff
