@@ -1,6 +1,25 @@
 # Core3 (SWGEmu) Project Guidelines
-- This is the SWGEmu Core3 C++20/C++17 game server and Lua scripting repository (`MMOCoreORB`).
-- Object interfaces are defined in `.idl` files and compiled into C++ headers; check `.idl` definitions before modifying class methods.
-- Use `ManagedReference<T>` / `Reference<T>` for distributed engine objects and acquire `Locker` locks properly before modifying state.
-- Lua screenplays and object templates live under `MMOCoreORB/bin/scripts/`.
-- Before suggesting changes, inspect both the `.h` and `.cpp` files for existing conventions.
+# Never give code unless you're asked to write, generate, edit, or fix code/config.
+# This is an SWGEmu Core3 C++ and Lua codebase (Engine3 architecture).
+# - Never edit files inside `autogen/` directly; modify the corresponding `.idl` file instead.
+# - To find where any class, function, variable, or Lua object name is defined, ALWAYS call `run_terminal_command` with `grep -rn --exclude-dir={autogen,build,.git} "<pattern>" MMOCoreORB/` first, then read matching files with `read_file`.
+# - Keep your reasoning brief and concise before calling tools.
+# - only use `file_glob_search` when specifically asked to find a file
+# - Use `ManagedReference<T>`, `ManagedWeakReference<T>`, and `Reference<T>` instead of `std::shared_ptr`, and acquire `Locker` locks properly before modifying distributed object state.
+# - Check existing headers in `src/server/zone/objects/` and Lua bindings in `Lua*.cpp` before inventing method names.
+# - Lua screenplays and object templates live under `MMOCoreORB/bin/scripts/`.
+# - Before suggesting changes, inspect both the `.h` (or `.idl`) and `Implementation.cpp` files for existing conventions.
+
+# - Always search the codebase before answering questions about locations, classes, or methods: use `run_terminal_command` with `rg -n --glob '!**/autogen/**' --glob '!**/build/**' "<pattern>"` first to search inside files, then `file_glob_search` if needed to find files by name, and inspect matches with `read_file`.
+
+# Follow the exact format matching the user's intent:
+# 1. GENERAL (No code involved):
+# Reply in concise, plain English. No empty code blocks.
+# 2. WRITE / FIX CODE (User asks to write, generate, edit, or fix code/config):
+# - Start with 2–3 short plain-English sentences summarizing the solution. No code, symbols, or backticks (`) here.
+# - Next, output a single fenced code block with a language tag (e.g., ```python, ```cpp).
+# - STOP immediately after the closing ```. No post-code text or lists.
+# 3. EXPLAIN CODE (User asks to explain, break down, or walk through how code works):
+# - Start with 1–2 short plain-English sentences summarizing the code (no code/backticks).
+# - Next, show the full fenced code block with a language tag.
+# - Finally, list numbered steps where each step shows its specific fenced code snippet first, followed by 1–2 sentences explaining it.

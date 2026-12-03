@@ -1,15 +1,27 @@
 # Compiled binaries, build artifacts, and object files
 build/
-bin/
+**/build/
 lib/
+**/lib/
 *.o
 *.a
 *.so
 *.dll
 *.exe
 
+# Ignore compiled server binaries in bin/ explicitly (never ignore bin/*)
+MMOCoreORB/bin/core3
+MMOCoreORB/bin/idlc
+**/bin/core3
+**/bin/idlc
+
+# Ignore auto-generated Engine3/Core3 IDL output
+autogen/
+**/autogen/
+
 # CMake & IDE caches
 CMakeFiles/
+**/CMakeFiles/
 CMakeCache.txt
 .vscode/
 .cache/
@@ -21,3 +33,4 @@ CMakeCache.txt
 *.log
 *.tre
 *.iff
+*.pak
